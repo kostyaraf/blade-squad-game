@@ -90,7 +90,10 @@ func poll() -> void:
 		app._pb3_show()
 	await process_frame
 	RenderingServer.force_draw()
-	root.get_texture().get_image().save_png(folder + "/current.png")
+	# Headless Godot has no framebuffer (dummy renderer): no picture then.
+	var picture := root.get_texture().get_image()
+	if picture != null:
+		picture.save_png(folder + "/current.png")
 	write_json("replay.json", replay)
 	write_json("trace.json", trace)
 	var result := status()

@@ -18,6 +18,8 @@ func run() -> void:
 	var kinds: Array = []
 	for h in arg("heroes", "0").split(","):
 		kinds.append(int(h))
+	# Old recordings (no "exact_scan" flag) replay with --exact=0.
+	Pb2Turn.exact_scan = arg("exact", "1") == "1"
 	var s := Pb3Session.new(kinds)
 	s.at = int(arg("start", "83"))
 	s.enter()
@@ -39,6 +41,12 @@ func run() -> void:
 					var p := s.two.world_of(i)
 					var life: int = s.two.things[i].slots[0][Pb2Objects.F_LIFE] if kinds[i] == 0 else s.two.sol[i].suit
 					line += " h%d=(%d,%d) L=%d" % [i, p.x, p.y, life]
+				if arg("enemies", "0") == "1" and s.two.host_sol != null:
+					var o: SolObjects = s.two.host_sol
+					line += " E=%d suit=%d w=%d" % [s.gear.energy, s.gear.st[0].suit, s.two.pb2[0].weapon if kinds[0] == 0 else 0]
+					for n in range(16):
+						if o.id[n] != 0:
+							line += " [%02X %d,%d L%d]" % [o.id[n], o.x[n] >> 4, o.y[n] >> 4, o.life[n]]
 				if arg("enemies", "0") == "1" and s.two.host_pb2 != null:
 					for n in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
 						var e: PackedByteArray = s.two.host_pb2.slots[n]
