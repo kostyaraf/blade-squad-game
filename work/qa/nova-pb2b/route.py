@@ -6,7 +6,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TMP = pathlib.Path(os.environ.get("TMPDIR", "/tmp")) / "nova-pb2b"
 TMP.mkdir(exist_ok=True)
-GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
+GODOT = os.environ["GODOT"]
 
 def path(name):
     p = pathlib.Path(name)

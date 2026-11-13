@@ -2,7 +2,7 @@
 cfg: entry, waypoints, prefix(optional), goal_entry, length, rollouts, workers, out."""
 import json, subprocess, sys, os, random, time, pathlib
 HERE = pathlib.Path(__file__).resolve().parent
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ['GODOT']
 GAME = str(pathlib.Path(__file__).resolve().parents[4] / 'game')
 
 
