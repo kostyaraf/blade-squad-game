@@ -4,6 +4,7 @@
 Fixtures isolate the gate; they are not full playthrough evidence. Capture RAM
 at entry and both returns of $B5A5, filtering the actually mapped bank (7).
 """
+import os
 import json
 import pathlib
 import struct
@@ -14,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'work' / 'tools'))
 import pb2_probe as P
 
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 
 
 def records(path):

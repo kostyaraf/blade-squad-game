@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compare the actual PB3 shader with live NES moving-ceiling backgrounds."""
+import os
 import json
 import pathlib
 import subprocess
@@ -11,7 +12,7 @@ import pb2_probe as P
 from pb2_raster import capture, extract, tempdir
 from render import Tiles, bg_frame, sprite_mask
 from vramdump import scanline
-GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 FRAMES = [1450, 1500, 1600, 1700, 1800, 2100, 2300]
 
 

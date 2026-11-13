@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 import sol_probe as P                                            # noqa: E402
 import verify_sol_player as V                                    # noqa: E402
 
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 GAME = os.path.join(ROOT, 'game')
 
 SLOTS = 16

@@ -4,12 +4,13 @@
 The pixel oracle reads the original atlas at the collision system's point.
 Traversal covers sampled map segments, not full boss/level completion.
 """
+import os
 import pathlib
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 
 
 def main():

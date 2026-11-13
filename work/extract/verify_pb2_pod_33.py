@@ -16,7 +16,7 @@ import subprocess
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
 import pb2_probe as P
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 TURNS = 0xCF1C
 
 

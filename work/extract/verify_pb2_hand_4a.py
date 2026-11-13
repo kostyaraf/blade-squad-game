@@ -11,7 +11,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2] if pathlib.Path(__file__).parent.name == "extract" else pathlib.Path.cwd()
 sys.path.insert(0, str(ROOT / "work" / "tools"))
 import pb2_probe as P
-GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 TURNS = 0xCF1C
 
 

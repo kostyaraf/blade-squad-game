@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import OUT, ROOT                                     # noqa: E402
 import oracle                                                    # noqa: E402
 
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 GAME = os.path.join(ROOT, 'game')
 # The pictures and the dumps a run makes are worth nothing once read, and a
 # stand run over and over would otherwise pile up gigabytes of them in the

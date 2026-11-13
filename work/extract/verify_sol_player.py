@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'work', 'tools'))
 import sol_probe as P
 
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 GAME = os.path.join(ROOT, 'game')
 
 # The pad, in the order the cartridge reads it into $06.

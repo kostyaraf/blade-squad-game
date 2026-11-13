@@ -4,7 +4,7 @@ import json,os,pathlib,struct,subprocess,sys,tempfile
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"work/tools"));import pb2_probe as P
 P.SCRATCH=str(pathlib.Path(os.environ.get("TMPDIR","/tmp"))/"sol-pb2b")
-G="/Applications/Godot_mono.app/Contents/MacOS/Godot"
+G = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 def records(path):
  data=pathlib.Path(path).read_bytes()
  if len(data)%2056:raise RuntimeError("Incomplete RAM capture")

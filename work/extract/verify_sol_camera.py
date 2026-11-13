@@ -22,7 +22,7 @@ import sol_probe as P                                            # noqa: E402
 sys.path.insert(0, HERE)
 import verify_sol_player as V                                    # noqa: E402
 
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 GAME = os.path.join(ROOT, 'game')
 
 WATCH = {0x30, 0x31, 0x32, 0x33, 0x05D8}

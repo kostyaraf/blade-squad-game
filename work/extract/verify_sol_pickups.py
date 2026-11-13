@@ -55,7 +55,7 @@ def main():
             for one in cases: print(one['name'], json.dumps(one['want']))
             return 0
         runner = 'res://tests/sol_pickups_test.gd'
-        r = subprocess.run(['/Applications/Godot_mono.app/Contents/MacOS/Godot',
+        r = subprocess.run([os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot'),
                             '--headless','--path',str(root/'game'),'--script',runner,
                             '--',fixture],capture_output=True,text=True,timeout=60)
         if r.returncode or 'ERROR:' in r.stdout+r.stderr or 'FAIL:' in r.stdout:

@@ -4,12 +4,13 @@
 These are integration regressions, not proof of a complete playthrough.
 Godot can exit successfully after script errors, so inspect stderr too.
 """
+import os
 import pathlib
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 
 
 def main():

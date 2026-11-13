@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, 'work', 'tools'))
 import pb2_trace                                             # noqa: E402
 from pb2_map import Area                                     # noqa: E402
 
-GODOT = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
+GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
 GAME = os.path.join(ROOT, 'game')
 
 SCRIPTS = [
