@@ -555,5 +555,46 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "p1-nova-pb2b-full/replay.json",
+    "checkpoints": [
+      {
+        "tick": 2127,
+        "all_alive": true
+      },
+      {
+        "tick": 4533,
+        "all_alive": true
+      },
+      {
+        "tick": 6042,
+        "all_alive": true
+      },
+      {
+        "tick": 6942,
+        "all_alive": true
+      },
+      {
+        "tick": 7374,
+        "all_alive": true
+      },
+      {
+        "tick": 8201,
+        "all_alive": true
+      },
+      {
+        "tick": 10446,
+        "all_alive": true
+      },
+      {
+        "tick": 11261,
+        "all_alive": true
+      },
+      {
+        "tick": 11996,
+        "all_alive": true
+      }
+    ]
   }
 ]
