@@ -74,6 +74,11 @@ func backgrounds() -> void:
 				two.eye.pos = offset
 			app._pb3_show()
 			var mat: ShaderMaterial = app.bg.material
+			# NPB2-41 -- a kind-four area scrolls its ceiling and floor by raster
+			# bands; a static map oracle cannot model that picture, and
+			# pb2_raster_kind4_test covers it.
+			if mat.get_shader_parameter("bands_on"):
+				continue
 			mat.set_shader_parameter("sprites_on", false)
 			mat.set_shader_parameter("sprites2_on", false)
 			mat.set_shader_parameter("sprites3_on", false)
@@ -103,7 +108,10 @@ func backgrounds() -> void:
 						var c: int = roundi(sheet.get_pixel((idx % 128) * 8 + wx % 8,
 								(idx / 128) * 8 + wy % 8).r * 3)
 						color = Nes.colour(pal[0 if c == 0 else cell.g8 * 4 + c])
-					if img.get_pixel(sx, sy).to_rgba32() != color.to_rgba32():
+					# GAP-17: PB2 is drawn 16 lines lower than the game's own
+					# screen row (nes_bg.gdshader display_dy); Solbrain is not.
+					var shown_y: int = sy + (16 if two.game == 0 else 0)
+					if img.get_pixel(sx, shown_y).to_rgba32() != color.to_rgba32():
 						errors += 1
 			check(errors == 0, "background %s camera=%d mismatched pixels=%d" % [Pb3List.say(Pb3List.records()[at]), offset, errors])
 		s.leave()
