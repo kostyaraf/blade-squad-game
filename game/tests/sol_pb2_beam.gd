@@ -5,7 +5,7 @@ extends SceneTree
 ## Usage: --script res://tests/sol_pb2_beam.gd -- /abs/config.json
 ## cfg: entry, gun, exact_scan, prefix [[n,pad]..], goals [[x,y,tol]..] (waypoints,
 ## the last one is the target; optional 4th/5th numbers = y/x weight of that waypoint), layer, beam, maxlayers, hp_w, yw, boss (bool),
-## boss_w, macros [names], out, log_every, hp_min.
+## boss_w, kill_types [PB2 type ids] + kill_w (penalty per remaining life), macros [names], out, log_every, hp_min.
 const Snap = preload("res://tests/sol_pb2_snap.gd")
 var cfg: Dictionary
 var macro_pads: Array = []
@@ -104,6 +104,10 @@ func _initialize() -> void:
 						var r: PackedByteArray = s.two.host_pb2.slots[n]
 						if r[0] >= 0x50 and r[0] < 0x60: bl = maxi(bl, r[Pb2Objects.F_LIFE])
 					sc -= bl * float(cfg.get("boss_w", 300))
+				if cfg.has("kill_types"):
+					for n in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
+						var r2: PackedByteArray = s.two.host_pb2.slots[n]
+						if r2[0] != 0 and cfg.kill_types.has(int(r2[0])): sc -= r2[Pb2Objects.F_LIFE] * float(cfg.get("kill_w", 300))
 				var key := "%d,%d,%d,%d,%d" % [w.x >> 3, w.y >> 3, h.state, h.suit, wp]
 				if seen.has(key) and seen[key] >= sc: continue
 				seen[key] = sc
