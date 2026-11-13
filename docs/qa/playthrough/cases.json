@@ -660,5 +660,18 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "h1-nova/replay.json",
+    "checkpoints": [
+      {
+        "tick": 1441,
+        "all_alive": true
+      },
+      {
+        "tick": 3135,
+        "all_alive": true
+      }
+    ]
   }
 ]
