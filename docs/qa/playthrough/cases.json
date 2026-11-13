@@ -505,5 +505,30 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "p1-nova-pb2b-energy/replay.json",
+    "checkpoints": [
+      {
+        "tick": 2127,
+        "all_alive": true
+      },
+      {
+        "tick": 4301,
+        "all_alive": true
+      },
+      {
+        "tick": 5130,
+        "all_alive": true
+      },
+      {
+        "tick": 6011,
+        "all_alive": true
+      },
+      {
+        "tick": 6012,
+        "all_alive": true
+      }
+    ]
   }
 ]
