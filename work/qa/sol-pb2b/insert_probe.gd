@@ -23,7 +23,7 @@ func _initialize() -> void:
 			n += 1
 			if OS.get_environment("TRACE") != "" and n >= int(OS.get_environment("TRACE")) and n % int(OS.get_environment("EVERY")) == 0 and s.two != null:
 				var q := s.two.world_of(0)
-				print("  t=", n, " pos=", q, " st=", s.two.sol[0].state, " suit=", s.two.sol[0].suit, " view=", s.two.view_x(), " pad=", pad)
+				print("  t=", n, " pos=", q, " st=", s.two.sol[0].state, " suit=", s.two.sol[0].suit, " view=", s.two.view_x(), " pad=", pad, " water=", s.two.host_pb2.water)
 				if OS.get_environment("ENEMIES") != "":
 					for k in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
 						var r: PackedByteArray = s.two.host_pb2.slots[k]
