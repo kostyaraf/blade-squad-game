@@ -322,7 +322,10 @@ func inspect(session: Pb3Session, words: Array, tick: int, st: Watch, result: Di
 		if st.oob[i] == OOB_TICKS:
 			once(st, result, "out_of_level", tick, i, "level %dx%d" % [w_px, h_px], w)
 		# Inside something solid (feet pixel - 8, the pair's own question).
-		var inside: bool = two._solid(w) and two._solid(w + Vector2i(0, -8))
+		# On a carrying (lift) map Nova's ground is the lift line, not the map
+		# (NSB-03, GAP-19): the map's tiles are not in play, so they say nothing.
+		var on_lift: bool = two.down != null and two.down.ride_line >= 0
+		var inside: bool = not on_lift and two._solid(w) and two._solid(w + Vector2i(0, -8))
 		st.embedded[i] = st.embedded[i] + 1 if inside else 0
 		if st.embedded[i] == EMBED_TICKS:
 			once(st, result, "inside_solid", tick, i, "state=%s" % hero_state(two, i), w)
