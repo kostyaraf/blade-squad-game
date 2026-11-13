@@ -3259,6 +3259,10 @@ func _run_replay(path: String) -> void:
 	var view := Pb2Camera.new(level_pb2)
 	view.place(int(cfg["cam"]) >> 8, int(cfg["cam"]) & 0xFF,
 			int(cfg["cam_pend"]), int(cfg["clock"]))
+	# $5E as the recording found it: a run begun long after the area opened
+	# finds the area's hold run out (QAI-04).
+	if cfg.has("still"):
+		view.wait = int(cfg["still"])
 	# Э6.3.4 -- and the noises his own step asked for, when the stand wants
 	# them: one field more on the line, in the order they were asked.
 	var noise := bool(cfg.get("noise", false))
@@ -4493,6 +4497,10 @@ func _run_spawns(path: String) -> void:
 	var view := Pb2Camera.new(level_pb2)
 	view.place(int(cfg["cam"]) >> 8, int(cfg["cam"]) & 0xFF,
 			int(cfg["cam_pend"]), int(cfg["clock"]))
+	# $5E as the recording found it: a run begun long after the area opened
+	# finds the area's hold run out (QAI-04).
+	if cfg.has("still"):
+		view.wait = int(cfg["still"])
 	var things := Pb2Objects.new(level_pb2)
 	# $53 -- see `came`.  A room opened cold has to be told it.
 	if cfg.has("came"):
@@ -4958,6 +4966,10 @@ func _run_weapon(path: String) -> void:
 	var view := Pb2Camera.new(level_pb2)
 	view.place(int(cfg["cam"]) >> 8, int(cfg["cam"]) & 0xFF,
 			int(cfg["cam_pend"]), int(cfg["clock"]))
+	# $5E as the recording found it: a run begun long after the area opened
+	# finds the area's hold run out (QAI-04).
+	if cfg.has("still"):
+		view.wait = int(cfg["still"])
 	var things := Pb2Objects.new(level_pb2)
 	# With the table in his hands he takes a place in it for every throw and
 	# what he throws is really thrown.

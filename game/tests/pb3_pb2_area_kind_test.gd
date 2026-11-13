@@ -4,10 +4,14 @@ extends SceneTree
 ## area 5, idle): $04C6 stays $7F while the view climbs -- he rides the floor
 ## at line $29 -- and a jump lands back on it.
 ## NPB-05: the line $29 moves in PB3 ($CED2) and the hero reads it live.
-## Cartridge reference, stage 1 area 0 (kind four): $29 starts at $69 and
-## climbs a line every fourth frame to $7E, then sinks to $37 and back; the
-## hero walking right from the start is killed by the ceiling at x $3B, and
-## one who waits 130 frames first walks under it unharmed.
+## Cartridge reference, stage 1 area 0 (kind four), the stage begun the
+## ordinary way (QAI-04): $D888 sets $29 = $2F, $20 = 1 and $5E = $80, so the
+## line holds 128 frames and then climbs a line every fourth frame to $7E
+## (frame 1536, tick 440), sinks to $37 (tick 724) and back.  Tick t is
+## frame 1096 + t.  Walking right at once he passes under the raised ceiling;
+## one who stands until tick 354 ($29 = $68, rising) and then walks is killed
+## by it 38 frames later at x $45; one who stands until tick 484 ($29 = $73,
+## sinking) walks under it unharmed.
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -52,24 +56,42 @@ func _initialize() -> void:
 	s = session(7)
 	var lo := 0xFF
 	var hi := 0
-	for t in range(400):
+	var moved := -1
+	var peak := -1
+	var lo_after := 0xFF
+	for t in range(800):
 		s.advance(s.tick, [0])
-		lo = mini(lo, s.two.host_pb2.water)
-		hi = maxi(hi, s.two.host_pb2.water)
-	check(hi == 0x7E and lo == 0x37, "p1.0 line swings $37..$7E, got %02X..%02X" % [lo, hi])
+		var w: int = s.two.host_pb2.water
+		if moved < 0 and w != 0x2F:
+			moved = t
+		lo = mini(lo, w)
+		hi = maxi(hi, w)
+		if w == 0x7E and peak < 0:
+			peak = t
+		if peak >= 0:
+			lo_after = mini(lo_after, w)
+	check(lo == 0x2F and hi == 0x7E, "p1.0 line starts $2F and climbs to $7E, got %02X..%02X" % [lo, hi])
+	check(moved == 128, "p1.0 line held 128 ticks by $5E, moved at %d" % moved)
+	check(peak == 440 and lo_after == 0x37, "p1.0 line peaks at tick 440 and sinks to $37, got %d, %02X" % [peak, lo_after])
+	# Straight on from the start: the ceiling is still held up out of reach.
+	s = session(7)
+	var alive := true
+	for t in range(120):
+		alive = alive and s.advance(s.tick, [Pad.RIGHT]) == "playing"
+	check(alive and (s.two.pb2[0].x >> 8) > 0x60, "p1.0 walking at once passes under the held ceiling")
 	s = session(7)
 	var died := -1
-	for t in range(10):
+	for t in range(354):
 		s.advance(s.tick, [0])
 	for t in range(80):
 		if s.advance(s.tick, [Pad.RIGHT]) != "playing":
 			died = t
 			break
-	check(died >= 20 and died <= 35, "p1.0 walking at once dies under the ceiling, at %d" % died)
+	check(died == 38, "p1.0 walking as the ceiling comes down dies under it, at %d" % died)
 	s = session(7)
-	for t in range(130):
+	for t in range(484):
 		s.advance(s.tick, [0])
-	var alive := true
+	alive = true
 	for t in range(200):
 		alive = alive and s.advance(s.tick, [Pad.RIGHT]) == "playing"
 	check(alive and (s.two.pb2[0].x >> 8) > 0x60, "p1.0 waiting for the ceiling walks under it")

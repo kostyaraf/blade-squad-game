@@ -26,11 +26,17 @@ func room(entry: int) -> Pb2AsSol:
 	return s.two.solv as Pb2AsSol
 
 func _initialize() -> void:
-	# p1.0: straight on, the ceiling at line $69..$7E kills him (NES: $3B, +38).
-	var s := walk(0, 120)
-	check(s.two == null or s.two.gone[0], "p1.0 at once must die under the ceiling")
-	# Waiting for the ceiling to rise lets him walk under it ($29 <= $71).
-	s = walk(140, 420)
+	# p1.0 (QAI-04): the line starts at $2F and $5E holds it 128 ticks, so
+	# straight on from the start the ceiling is out of reach (NES hero too).
+	var s := walk(0, 420)
+	check(s.two != null and not s.two.gone[0] and s.two.world_of(0).x >= 380, "p1.0 at once passes under the held ceiling")
+	# Setting off as it comes down ($29 = $68 rising, tick 354) kills him
+	# (NES hero: x $45, +38).
+	s = walk(354, 474)
+	check(s.two == null or s.two.gone[0], "p1.0 setting off as the ceiling comes down must die under it")
+	# Waiting for the ceiling to rise again lets him walk under it ($29 = $73
+	# sinking, tick 484).
+	s = walk(484, 764)
 	check(s.two != null and not s.two.gone[0] and s.two.world_of(0).x >= 380, "p1.0 after the wait must pass the first spikes")
 	# Kind 4 turned rows: with the line at $37 the spike row 96 is asked at 96+89-128.
 	var a := room(7)

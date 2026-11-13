@@ -191,6 +191,8 @@ def script_for(rows, stage, area, spot, script, pokes=(), first=None,
         cam=start['cam'],
         cam_pend=start['pend'] - 256 if start['pend'] > 127 else start['pend'],
         clock=start['clock'],
+        # QAI-04: the area's hold $5E as it stood when the run began.
+        still=start.get('w_still', 0),
         shift_before=start['shift'],
         # Read where the comparison begins, not where the run does.
         slots=slots,
