@@ -236,6 +236,8 @@ def replay(rows):
         cam=start['cam'],
         cam_pend=start['pend'] - 256 if start['pend'] > 127 else start['pend'],
         clock=start['clock'],
+        # QAI-04: the area's hold $5E as it stood when the run began.
+        still=start.get('w_still', 0),
         state=start['state'],
         sub=start['sub'],
         pose=start['pose'], face_left=bool(start['face'] & 0x40),
