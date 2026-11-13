@@ -61,6 +61,11 @@ WINDOWED = {'pb3_display_test', 'pb3_geometry_test'}
 TIMEOUT = {'pb3_playthrough_test': 1200, 'pb3_traversal_test': 900,
            'pb3_display_test': 600, 'pb3_session_test': 600}
 DEFAULT_TIMEOUT = 420
+# Windowed checks on a Linux box without a display (WSL, unattended runs)
+# get a virtual framebuffer.
+XVFB = (['xvfb-run', '-a', '-s', '-screen 0 1280x1024x24']
+        if sys.platform.startswith('linux') and not os.environ.get('DISPLAY')
+        and shutil.which('xvfb-run') else [])
 BAD = re.compile(r'SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script')
 # Lines worth echoing on failure.
 NOTE = re.compile(r'FAIL|ERROR|failed|differ|Error', re.I)
@@ -80,6 +85,8 @@ def checks(oracle=False):
             continue
         short = 'replay' if name == 'pb3_playthrough_test' else name.removesuffix('_test')
         args = [GODOT] + ([] if name in WINDOWED else ['--headless'])
+        if name in WINDOWED and XVFB:
+            args = XVFB + args
         args += ['--path', str(GAME), '--script', 'res://tests/%s.gd' % name]
         out.append((short, args, TIMEOUT.get(name, DEFAULT_TIMEOUT)))
     return out
