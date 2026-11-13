@@ -530,5 +530,30 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "p1-upper-nova-pb2b/replay.json",
+    "checkpoints": [
+      {
+        "tick": 529,
+        "all_alive": true
+      },
+      {
+        "tick": 1356,
+        "all_alive": true
+      },
+      {
+        "tick": 3601,
+        "all_alive": true
+      },
+      {
+        "tick": 4416,
+        "all_alive": true
+      },
+      {
+        "tick": 5156,
+        "all_alive": true
+      }
+    ]
   }
 ]
