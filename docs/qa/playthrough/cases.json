@@ -293,6 +293,9 @@
     "file": "p0-sol-SPB2/replay.json"
   },
   {
+    "file": "p0-sol-SPB2-p05/replay.json"
+  },
+  {
     "file": "s4-s5-sol/replay.json",
     "checkpoints": [
       {
