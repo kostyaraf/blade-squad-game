@@ -26,7 +26,9 @@ func _initialize() -> void:
 			print("FAIL: Nova stands at screen line ", y, ", not 127")
 			failed += 1
 			break
-	var s1 := _go([1], 40)
+	# QAI-04: the lift holds 64 ticks after the area opens ($5E = $80, counted
+	# down twice a frame by $CEDE and $D93E); measure once it is moving.
+	var s1 := _go([1], 70)
 	var h: SolPlayer = s1.two.sol[0]
 	var y1: int = s1.two.world_of(0).y
 	for _n in range(160):
