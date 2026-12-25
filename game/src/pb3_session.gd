@@ -30,6 +30,7 @@ func enter(flow: bool = true) -> bool:
 
 func prepare() -> void:
 	two.live_session = true
+	two.gear = gear
 	gear.level_game = two.game
 	if two.game == Pb3Pair.SOL:
 		two.host_fade = SolFade.new()
@@ -94,7 +95,10 @@ func advance(frame: int, words: Array) -> String:
 	var active: Array = []
 	for i in range(kinds.size()):
 		active.append(not two.gone[i])
+	var lent: Array[int] = _lend_life()
+	_spend_tanks(hits)
 	gear.step(hits, active)
+	_return_life(lent)
 	_sync_gear()
 	# A menu freezes both players, including the final suit-change frame.
 	if gear.menu_held:
@@ -107,14 +111,65 @@ func advance(frame: int, words: Array) -> String:
 	var play_words: Array = []
 	for word in words:
 		play_words.append(int(word) & ~(Pad.START | Pad.SELECT))
-	two.step(play_words)
 	var owner: Pb2Status = _bar_of_level()
+	var was_energy: int = two.host_status.energy if owner != null else 0
+	var was_tanks: int = two.host_status.tanks if owner != null else 0
+	two.step(play_words)
 	if owner != null:
-		# Native pickups/refills write the level's status; with nobody of
-		# Power Blade hosting, that status stands for the first player's bar.
-		owner.energy = two.host_status.energy
-		owner.tanks = two.host_status.tanks
+		# With nobody of Power Blade hosting, the level's status stands for
+		# the first player's bar (`_sync_gear`).  RULES-9: capsules now go
+		# straight to whoever touched them (`Pb3Pair._pb2_take`), so only
+		# what the native turn itself changed (suit power spent) is carried
+		# back, as a difference -- a full copy would undo the pickup.
+		owner.energy = clampi(owner.energy + two.host_status.energy
+				- was_energy, 0, int(owner.cfg["cap_energy"]))
+		owner.tanks += two.host_status.tanks - was_tanks
 	return resolve()
+
+
+## RULES-9 -- a Power Blade player whose health the level's own turn does not
+## lend his status ($049A into `Pb2Status.life`, `Pb2Turn.status_context`)
+## has it lent here, so that a refill he picked up pours into his own body.
+func _lend_life() -> Array[int]:
+	var out: Array[int] = []
+	for i in range(kinds.size()):
+		if two.who[i] != Pb3Pair.PB2 or two.gone[i]:
+			continue
+		if i == two.host and two.turn_pb2 != null:
+			continue
+		(gear.st[i] as Pb2Status).life = \
+				two.things[i].slots[0][Pb2Objects.F_LIFE]
+		out.append(i)
+	return out
+
+
+func _return_life(lent: Array[int]) -> void:
+	for i in lent:
+		var body: PackedByteArray = two.things[i].slots[0]
+		var hp: int = (gear.st[i] as Pb2Status).life
+		if body[Pb2Objects.F_LIFE] != hp:
+			body[Pb2Objects.F_LIFE] = hp
+			two.refresh_mirror(i)
+
+
+## RULES-9 (table 4.3) -- SELECT drinks a spare health tank ($EE5D), for each
+## player his own: a Power Blade hero refills the way his game does, a
+## Solbrain hero is made whole at once (his game never had tanks).
+func _spend_tanks(hits: Array) -> void:
+	for i in range(kinds.size()):
+		if (int(hits[i]) & Pad.SELECT) == 0 or two.gone[i]:
+			continue
+		var st: Pb2Status = gear.st[i]
+		if two.who[i] == Pb3Pair.PB2:
+			if st.mode == Pb2Status.PLAY and st.menu == 0:
+				st.spend_life_tank()
+			continue
+		var full: int = SolPanels.one("suit_full")
+		var p: SolPlayer = two.sol[i]
+		if st.life_tanks != 0 and p.suit < full:
+			st.life_tanks -= 1
+			p.suit = full
+			two.refresh_mirror(i)
 
 
 ## Consume the actual outcome once, rather than continuing a finished room.
@@ -178,9 +233,11 @@ func _hybrid_resolve() -> String:
 		return _cleared()
 	var level: int = two.hyb
 	var old_world: Pb2Objects = two.host_pb2
+	var purse: int = two.purse()
 	two.release()
 	two = Pb3Pair.new(Pb3Pair.HYB, level, seg, kinds)
 	two.begin(entry_spots(), true)
+	two.set_purse(purse)
 	if old_world != null and two.host_pb2 != null:
 		two.host_pb2.got = old_world.got
 		two.host_pb2.drop_clock = old_world.drop_clock
@@ -223,10 +280,13 @@ func _travel(game: int, stage: int, area: int, phase: int = 0,
 	# next death gives) belong to the game, not to the area: a door keeps them
 	# and only a new game ($86C5) or the end of it ($D06C) wipes them.
 	var old_world: Pb2Objects = two.host_pb2
+	# RULES-10 (GAP-80) -- the pair's purse goes through the door with them.
+	var purse: int = two.purse()
 	two.release()
 	two = Pb3Pair.new(game, stage, area, kinds)
 	two.came = came if game == Pb3Pair.PB2 else stage
 	two.begin(entry_spots(), true)
+	two.set_purse(purse)
 	if old_world != null and two.host_pb2 != null:
 		# Set before the first picture: that is when the screen's things
 		# come out (`fill`) and ask `got` whether they are still there.
