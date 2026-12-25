@@ -396,6 +396,15 @@
     ]
   },
   {
+    "file": "p1.5-sol-SPB2/replay.json",
+    "checkpoints": [
+      {
+        "tick": 3372,
+        "all_alive": true
+      }
+    ]
+  },
+  {
     "file": "p2-sol-SPB2-p02/replay.json",
     "checkpoints": [
       {
