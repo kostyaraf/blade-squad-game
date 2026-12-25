@@ -433,8 +433,8 @@
 | 6 | «Грозовые захваты» ловят Солбрайна (M-3) — **сделано, RULES-6** | M | `pb2_objects.gd`, `pb3_pair.gd` |
 | 7 | Грязь PB2 для Солбрайна (M-2) — **сделано, QAI-14** | M | `pb2_as_sol.gd`, `pb3_pair.gd` |
 | 8 | Лифт Solbrain 16 точек, без зацепа снизу (M-7) | S | `sol_as_pb2.gd` |
-| 9 | Предмет — подобравшему, таблица перевода (I-1, I-2, I-4) | L | `pb2_objects.gd`, `sol_objects.gd`, `pb3_pair.gd` |
-| 10 | Общий кошелёк и панели для Новы (I-3) | M | `sol_objects.gd`, `sol_panels.gd`, `pb3_pair.gd` |
+| 9 | Предмет — подобравшему, таблица перевода (I-1, I-2, I-4) — **сделано, RULES-9a/9b** | L | `pb2_objects.gd`, `sol_objects.gd`, `pb3_pair.gd` |
+| 10 | Общий кошелёк и панели для Новы (I-3) — **сделано, RULES-10** | M | `sol_objects.gd`, `sol_panels.gd`, `pb3_pair.gd` |
 | 11 | Оружие гостя бьёт α/β и «?» (I-5) | S | `sol_objects.gd` (`arms_hit`) |
 | 12 | Окошки букв на экране (I-7) | S | `pb3_draw.gd`, `sol_sat.gd` |
 | 13 | Общие жизни, возвращение у напарника, возрождение одиночки (C-1, T-2) | L | `pb3_session.gd`, `pb3_pair.gd`, `pb3_list.gd` |
