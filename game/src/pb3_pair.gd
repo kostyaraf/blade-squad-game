@@ -473,6 +473,16 @@ func begin(spots: Array, flow: bool = false) -> void:
 			sol_eye.y = (mid.y << 4) & 0xF000
 		sol_seen = Vector2i(sol_eye.x >> 4, sol_eye.y >> 4)
 		_led_by_sol()
+	elif _record_view_fits(spots):
+		# QAI-10 -- a Power Blade area opens with the view its record gives
+		# ($66/$67 out of the area record, which Pb2Camera starts from), not
+		# with one put round the hero.  In p1.1 and p1.6 the middle would be
+		# seven lines lower than the cartridge's 0, and everything the screen
+		# measures -- the deadly line of kind eight, the map under the probes
+		# of $B316 -- came seven lines early: Nova died at the top of a jump
+		# the cartridge lets him make.  The middle is kept only for a start
+		# the record's view would not show.
+		eye.place(pb2v.cam_start_page, pb2v.cam_start_low, 0, 0)
 	elif pb2v.vertical:
 		# The view of an area that scrolls downwards is counted in pages of
 		# two hundred and forty lines while the map is laid out in pages of
@@ -493,6 +503,28 @@ func begin(spots: Array, flow: bool = false) -> void:
 	flowing = flow
 	if flowing:
 		_raise_flow()
+
+
+## QAI-10 -- whether every spot stands on the screen under the view the
+## Power Blade area record opens with: between the head line and the bottom
+## downwards, inside the edges sideways -- the same bounds the pair's view
+## keeps them in afterwards.
+func _record_view_fits(spots: Array) -> bool:
+	if game != PB2:
+		return false
+	for s in spots:
+		var p := Vector2i(s)
+		if pb2v.vertical:
+			var on: int = _flat(p.y) - (pb2v.cam_start_page * 240
+					+ pb2v.cam_start_low)
+			if on < HEAD or on >= 0xF0:
+				return false
+		else:
+			var on: int = p.x - ((pb2v.cam_start_page << 8)
+					| pb2v.cam_start_low)
+			if on < EDGE or on >= 0x100 - EDGE:
+				return false
+	return true
 
 
 ## Э5.7 -- the level's own game, raised round the two of them.
