@@ -185,7 +185,13 @@
     "file": "s1-nova/replay.json"
   },
   {
+    "file": "s2-nova/replay.json"
+  },
+  {
     "file": "s6-nova/replay.json"
+  },
+  {
+    "file": "s1-s13-nova/replay.json"
   },
   {
     "file": "p0.4-sol/replay.json",
