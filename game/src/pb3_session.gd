@@ -186,8 +186,21 @@ func _hybrid_resolve() -> String:
 		two.host_pb2.drop_clock = old_world.drop_clock
 	if two.host_pb2 != null:
 		two.host_status.restart_time(two.came, 0)
+	_wake_menu()
 	prepare()
 	return "changed"
+
+
+## HYB-04 -- a Power Blade door leaves $27 at 4 (leaving) in the gear's
+## status, and only a Power Blade area writes it back.  Into a Solbrain stage
+## nothing would, and the suit menu ($D25F, mode PLAY only) stayed shut for
+## Nova for the rest of the level.
+func _wake_menu() -> void:
+	if two.game != Pb3Pair.SOL:
+		return
+	for st in gear.st:
+		if (st as Pb2Status).mode < Pb2Status.REFILL_LIFE:
+			(st as Pb2Status).mode = Pb2Status.PLAY
 
 
 func _cleared() -> String:
@@ -228,6 +241,7 @@ func _travel(game: int, stage: int, area: int, phase: int = 0,
 			# $CE45 is not called by ordinary doors, including boss entrances.
 			for field in ["time_hi", "time_lo", "warn", "out_of_time", "clock"]:
 				two.host_status.set(field, old_clock.get(field))
+	_wake_menu()
 	at = index
 	came_from = index
 	prepare()

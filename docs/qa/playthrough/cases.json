@@ -709,5 +709,52 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "h2-nova/replay.json",
+    "checkpoints": [
+      {
+        "tick": 918,
+        "all_alive": true
+      },
+      {
+        "tick": 3393,
+        "all_alive": true
+      }
+    ]
+  },
+  {
+    "file": "h2-sol/replay.json",
+    "checkpoints": [
+      {
+        "tick": 1042,
+        "all_alive": true
+      },
+      {
+        "tick": 3650,
+        "all_alive": true
+      }
+    ]
+  },
+  {
+    "file": "h3-nova/replay.json",
+    "checkpoints": [
+      {
+        "tick": 1076,
+        "all_alive": true
+      },
+      {
+        "tick": 2761,
+        "all_alive": true
+      },
+      {
+        "tick": 6678,
+        "all_alive": true
+      },
+      {
+        "tick": 9096,
+        "all_alive": true
+      }
+    ]
   }
 ]

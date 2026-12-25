@@ -34,8 +34,14 @@ PB2_TERRAIN = {0x00: '.', 0x01: 'H', 0x02: '^', 0x03: '~', 0x04: '~',
                0x05: '=', 0x06: '=', 0x80: '#', 0x87: '>', 0x88: '<'}
 
 
-def pb2_area(stage, area, data=None):
-    """Return dict(w, h, cells[list of str rows], spawns, meta) in cells."""
+def pb2_area(stage, area, data=None, shown=False):
+    """Return dict(w, h, cells[list of str rows], spawns, meta) in cells.
+
+    `shown`: in a vertical area keep only the 240 px of each screen the
+    game lays out (pb2_vertical_areas.md section 0, row 6: screens are 240 px
+    apart and the bottom 16 px of a screen's data are never drawn), so cell
+    rows are true world rows.  Without it screens are stacked 256 px apart,
+    which is how the data, not the game, is laid out."""
     d = data or load(os.path.join(DATA, 'pb2', 'levels', 'stage%d.json' % stage))
     a = d['areas'][area]
     screens = a['screens']
@@ -72,8 +78,11 @@ def pb2_area(stage, area, data=None):
                 k = '^'
             row += k
         rows.append(row)
+    if vertical and shown:
+        per = sh // 2
+        rows = [r for i, r in enumerate(rows) if i % per != per - 1]
     return {'game': 'pb2', 'stage': stage, 'area': area, 'vertical': vertical,
-            'w': wt // 2, 'h': ht // 2, 'cells': rows, 'spawns': a['spawns'],
+            'w': wt // 2, 'h': len(rows), 'cells': rows, 'spawns': a['spawns'],
             'screens': len(screens), 'kind': int(a.get('kind', 1)),
             'start': a['start'], 'tiles': tiles}
 

@@ -14,6 +14,46 @@
      "stage": 8
     }
    ]
+  },
+  {
+   "name": "SPIKE LINE",
+   "segments": [
+    {
+     "game": "pb2",
+     "stage": 0,
+     "area": 6,
+     "file": "pb3/hybrid/h2_0.json"
+    },
+    {
+     "game": "sol",
+     "stage": 3
+    }
+   ]
+  },
+  {
+   "name": "ROOFTOP CLIMB",
+   "segments": [
+    {
+     "game": "pb2",
+     "stage": 1,
+     "area": 0,
+     "file": "pb3/hybrid/h3_0.json"
+    },
+    {
+     "game": "pb2",
+     "stage": 2,
+     "area": 0,
+     "file": "pb3/hybrid/h3_1.json"
+    },
+    {
+     "game": "sol",
+     "stage": 10
+    },
+    {
+     "game": "sol",
+     "stage": 14
+    }
+   ]
   }
  ]
 }
