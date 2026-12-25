@@ -119,7 +119,7 @@ func status() -> Dictionary:
 			player.alive = player.alive and pair.things[i].slots[0][Pb2Objects.F_LIFE] > 0
 			player.merge({"sub":p.sub,"vy":p.vy,"state":p.state,"life":pair.things[i].slots[0][Pb2Objects.F_LIFE],
 					"suit":p.suit,"menu":session.gear.st[i].menu,"status_mode":session.gear.st[i].mode,
-					"energy":session.gear.energy,"owned":session.gear.st[i].owned})
+					"energy":session.gear.st[i].energy,"owned":session.gear.st[i].owned})
 		else:
 			var p: SolPlayer = pair.sol[i]
 			player.alive = player.alive and p.state not in [0x0C, 0x0E]

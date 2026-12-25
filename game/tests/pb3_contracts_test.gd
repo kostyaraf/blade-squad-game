@@ -88,7 +88,8 @@ func shared_pause() -> void:
 			hits[menu_player]=Pad.START
 			gear.step(hits)
 			for f in range(600): gear.step([0,0])
-			check(gear.energy==16,'either menu freezes shared wear '+str([kinds,menu_player]))
+			for i in range(2):
+				check(gear.st[i].energy==16,'either menu freezes every bar '+str([kinds,menu_player]))
 			check(not gear.playing and gear.menu_held,'global menu pause signalled')
 			for i in range(2):
 				check(gear.st[i].drain_hi==0 and gear.st[i].drain_lo==0,'wear fraction also frozen')
@@ -100,8 +101,8 @@ func refill_once() -> void:
 		var pair := session.two
 		var status: Pb2Status = session.gear.st[pair.host]
 		check(status==pair.host_status and status==pair.turn_pb2.status,'single host status owner')
-		session.gear.energy=1
-		session.gear.tanks=1
+		status.energy=1
+		status.tanks=1
 		status.suit=1
 		var expected := Pb2Status.new()
 		expected.energy=1
@@ -120,7 +121,7 @@ func refill_once() -> void:
 			check(session.advance(session.tick,held)=='playing','refill keeps session')
 			for field in ['clock','energy','tanks','suit','drain_hi','drain_lo','mode','refill_energy']:
 				check(status.get(field)==expected.get(field),'native refill exactly once '+field+' frame '+str(f))
-			check(session.gear.energy==expected.energy,'shared refill not overwritten')
+			check(status.energy==expected.energy,'host refill not overwritten')
 			if not plays:
 				paused+=1
 				for i in range(kinds.size()): check(pair.world_of(i)==positions[i],'all actors frozen during refill')
@@ -168,11 +169,13 @@ func shared_tank() -> void:
 	gear.st[0].suit=1
 	gear.st[1].suit=2
 	for f in range(64): gear.step([0,0])
-	check(gear.tanks==2 and gear.energy==16,'two suits consume one tank and one refill rate')
+	# RULES-2 -- each bar is its own: both empty bars drink their own tank.
+	check(gear.st[0].tanks==2 and gear.st[0].energy==16 and gear.st[1].tanks==2
+			and gear.st[1].energy==16,'two suits refill from their own tanks')
 	gear=Pb3Gear.new([0,1],16,3)
 	gear.st[0].suit=1
 	for f in range(600): gear.step([0,0],[false,true])
-	check(gear.energy==16 and gear.tanks==3,'dead suit does not consume shared resource')
+	check(gear.energy==16 and gear.tanks==3,'dead suit does not consume its bar')
 	var session := Pb3Session.new([0,1])
 	session.enter()
 	var world := session.two.host_pb2

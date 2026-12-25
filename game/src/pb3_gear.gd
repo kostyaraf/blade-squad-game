@@ -1,7 +1,8 @@
 extends RefCounted
 class_name Pb3Gear
 
-## Э5.5 -- one bar for the two of them, and everything on it from the start.
+## Э5.5 -- the bar, and everything on it from the start.  RULES-2 (2026-12-25)
+## gave each player his own bar; the shared-bar reading below is history.
 ##
 ## Three things had to be decided and each is named here rather than buried.
 ##
@@ -58,13 +59,39 @@ var gun: Array[int] = []
 var open: Array[bool] = []
 var last_pad: Array[int] = []
 
-## The one bar.  $A0 and $9E, and nobody's but everybody's.
-var energy := 0
-var tanks := 0
+## RULES-2 (E-2, принято по рекомендации 2026-12-25) -- the bar is no longer
+## shared.  Each player's $A0 and $9E are simply the ones in his own
+## `Pb2Status`, so one player in a suit cannot drink the energy the other
+## needs.  `energy` and `tanks` here are kept as names for the first player's
+## bar, which is what a solo run and the older tools mean by them.
+var energy: int:
+	get:
+		return (st[0] as Pb2Status).energy if not st.is_empty() else 0
+	set(v):
+		if not st.is_empty():
+			(st[0] as Pb2Status).energy = v
+var tanks: int:
+	get:
+		return (st[0] as Pb2Status).tanks if not st.is_empty() else 0
+	set(v):
+		if not st.is_empty():
+			(st[0] as Pb2Status).tanks = v
 
 ## $D31D -- a change of suit empties what he has thrown.  One a player, put
 ## back by whoever keeps his table of things.
 var clear_shots: Array[bool] = []
+
+## RULES-3 (E-1, принято по рекомендации 2026-12-25; GAP-27) -- a PB3 rule,
+## not a cartridge one: while a player away from his own game's level wears
+## nothing (no suit, no gun), his bar creeps up one cell every `REGEN_PACE`
+## pictures, but never past `REGEN_CAP`.  Above half only items fill it.  A
+## hero on his own game's level keeps the cartridge's bar untouched.
+const REGEN_PACE := 240                 # ~4 s at 60 pictures a second
+const REGEN_CAP := 8                    # half of the sixteen cells
+## Which game the level being played came from (`Pb3Pair.PB2`/`SOL`), set by
+## the session; below nought outside a level, where nothing regrows.
+var level_game := -1
+var regen: Array[int] = []
 
 ## Result for the whole session, including the last frame of a refill/change.
 var playing := true
@@ -74,8 +101,6 @@ var _sat: Dictionary
 
 
 func _init(kinds: Array, energy_: int = 16, tanks_: int = 0) -> void:
-	energy = energy_
-	tanks = tanks_
 	_sat = Nes._load_json(Nes.DATA + "/sol/sat.json")
 	for one in kinds:
 		var k: int = one if one is int else (SOL if String(one) == "sol"
@@ -84,6 +109,7 @@ func _init(kinds: Array, energy_: int = 16, tanks_: int = 0) -> void:
 		open.append(false)
 		last_pad.append(0)
 		clear_shots.append(false)
+		regen.append(0)
 		gun.append(1 if k == SOL else 0)
 		var s := Pb2Status.new()
 		# $56 -- every suit at once, which is the whole of Э5.5 on this side.
@@ -98,6 +124,8 @@ func _init(kinds: Array, energy_: int = 16, tanks_: int = 0) -> void:
 		# here, because $D0AC shuts the menu on exactly that triple, and a
 		# bar that offers everything from the start is the whole of Э5.5.
 		# The stand walks the menu out itself, and that is how it was found.
+		s.energy = energy_
+		s.tanks = tanks_
 		st.append(s)
 
 
@@ -110,8 +138,6 @@ func step(hits: Array, active: Array = []) -> void:
 	for i in range(who.size()):
 		var hit: int = int(hits[i]) if i < hits.size() else 0
 		var s: Pb2Status = st[i]
-		s.energy = energy
-		s.tanks = tanks
 		if who[i] == SOL:
 			_gun_menu(i, hit, s)
 			menu_held = menu_held or open[i]
@@ -121,33 +147,37 @@ func step(hits: Array, active: Array = []) -> void:
 	if menu_held:
 		playing = false
 	else:
-		# One shared bar can have only one energy refill in flight.
-		var filling := -1
-		for i in range(who.size()):
-			if who[i] == PB2 and st[i].mode == Pb2Status.REFILL_ENERGY:
-				filling = i
-				break
+		# RULES-2 -- each wears his own bar ($CDB8 on his own status); a
+		# refill of either still holds the whole picture, as before.
 		for i in range(who.size()):
 			if who[i] != PB2:
 				continue
 			var s: Pb2Status = st[i]
-			s.energy = energy
-			s.tanks = tanks
-			var wears: bool = (active.is_empty() or bool(active[i])) and (filling < 0 or filling == i)
+			var wears: bool = active.is_empty() or bool(active[i])
 			var ready: bool = s.step_play(wears)
-			if s.mode == Pb2Status.REFILL_ENERGY:
-				filling = i
 			playing = playing and ready
-			energy = s.energy
-			tanks = s.tanks
+		if playing:
+			for i in range(who.size()):
+				_regrow(i, active.is_empty() or bool(active[i]))
 	for i in range(who.size()):
 		var s: Pb2Status = st[i]
-		# Publish the final shared values to every view, including the host.
-		s.energy = energy
-		s.tanks = tanks
 		if s.clear_shots:
 			clear_shots[i] = true
 			s.clear_shots = false
+
+
+## RULES-3 -- one picture of the slow refill.  Anything worn, being away
+## from play, or a bar already at half stops the count from building.
+func _regrow(i: int, alive: bool) -> void:
+	var s: Pb2Status = st[i]
+	if level_game < 0 or who[i] == level_game or not alive or pick(i) != 0 \
+			or s.energy >= REGEN_CAP:
+		regen[i] = 0
+		return
+	regen[i] += 1
+	if regen[i] >= REGEN_PACE:
+		regen[i] = 0
+		s.energy += 1
 
 
 ## The Solbrain side of the menu.  There is no cartridge for it -- his game
@@ -172,14 +202,15 @@ func _gun_menu(i: int, hit: int, s: Pb2Status) -> void:
 func hurt_gun(i: int, n: int) -> void:
 	if who[i] != SOL or gun[i] == 0 or n <= 0:
 		return
-	var took: int = mini(n, energy)
-	energy -= took
-	if energy != 0:
+	var s: Pb2Status = st[i]
+	var took: int = mini(n, s.energy)
+	s.energy -= took
+	if s.energy != 0:
 		return
-	if tanks != 0:
-		# $D2FD -- a spare tank is drunk, and the same one for both of them.
-		tanks -= 1
-		energy = int((st[i] as Pb2Status).cfg["refill_tank"])
+	if s.tanks != 0:
+		# $D2FD -- a spare tank is drunk, his own (RULES-2).
+		s.tanks -= 1
+		s.energy = int(s.cfg["refill_tank"])
 		return
 	gun[i] = 0                              # $9347 with nothing to give
 

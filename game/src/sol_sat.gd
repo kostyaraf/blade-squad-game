@@ -1130,6 +1130,50 @@ static func _boxes(o: SolObjects) -> void:
 			o.w_kind[0x0C + i] = (o.w_kind[0x0C + i] - 1) & 0xFF  # $9292
 
 
+## Below $20 the table is the strip's ($C742); sprite zero is left alone.
+const BOX_OAM := 4
+
+
+## RULES-12 (I-7 / Q-SSB-01, принято по рекомендации 2026-12-25) -- the three
+## boxes as the six sprites $9264..$92B4 lays out: at X $60/$78/$90 (plus
+## `shift`), Y 16, the left half out of $9331 and the right out of $9334 by the
+## letter in that pair of $05C4, an empty box being tile $21 twice with the
+## right one turned over ($41).  When they are not drawn at all follows
+## `letters` and `_counting`: not while he is hurt or waiting for a satellite
+## (except the flashing pictures of the wait above $30), not in state $0D; a
+## box whose timer runs is empty every other four pictures.  The port drew
+## none of it (SSB-01 kept only the timers); the bytes come back in OAM order.
+static func box_sprites(o: SolObjects, shift: int = 0) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(BOX_OAM + 24)
+	out.fill(SolSprites.HIDDEN)
+	var shown: bool = true
+	if o.hero_hurt != 0 or o.born_wait != 0:
+		shown = o.born_wait > 0x30 and (o.born_wait & 0x08) == 0
+	elif o.hero_state == 0x0D:
+		shown = false
+	if not shown:
+		return out
+	for k in range(3):
+		var v: int = (o.letters >> (k * 2)) & 0x03
+		if v == 3:
+			v = 0
+		var t: int = o.w_kind[0x0C + k]
+		if t != 0 and (t & 0x04) != 0:
+			v = 0
+		var bx: int = int(o.sat_table["letter_x"][k]) + shift
+		var a: Array = o.sat_table["letter_a"]
+		var b: Array = o.sat_table["letter_b"]
+		var put := [[bx, int(a[v]), 0x01], [bx + 8, int(b[v]), 0x41 if v == 0 else 0x01]]
+		for h in range(2):
+			var at: int = BOX_OAM + (k * 2 + h) * 4
+			out[at] = 16 - 1                            # OAM keeps Y less one
+			out[at + 1] = int(put[h][1])
+			out[at + 2] = int(put[h][2])
+			out[at + 3] = int(put[h][0]) & 0xFF
+	return out
+
+
 ## $92CD -- the combination is looked up once more and paid out.  A combination
 ## that gives the weapon he is already holding does not give a second one: the
 ## one he has bursts instead, and that is the "super" the game is named for.

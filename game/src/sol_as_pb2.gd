@@ -38,6 +38,8 @@ var cam_y := 0
 ## ($D059 makes $FF sixteenths under it solid; see `class_byte`).  The line in the
 ## stage's own pixels, or -1 while the map is an ordinary one.
 var ride_line := -1
+## $D059 -- how many lines under the lift's line are solid ($FF sixteenths).
+const RIDE_DEPTH := 16
 
 
 ## $A043/$A065: Solbrain catches classes $20/$E0 at his centre while falling.
@@ -85,10 +87,12 @@ func class_byte(px: int, py: int) -> int:
 	if ride_line >= 0:
 		# $D035/$D059 -- the lift's line; the walls and ceiling answer $3C
 		# ($D014, $A26E), which is nothing.  The cartridge makes only the
-		# sixteen lines under it solid, which is all its own hero ever
-		# touches; Nova can hang under a roof and climb round an edge, so
-		# for her everything under the line is the lift (PB3 rule, NSB-03).
-		return 0x80 if py + cam_y >= ride_line else 0x00
+		# sixteen lines under it solid ($D059..$D063).  RULES-8 (M-7/GAP-19,
+		# принято по рекомендации 2026-12-25): so does PB3 now, and Nova may
+		# not take hold of the slab from below (`Pb2Player._ceiling_class`)
+		# -- the reason NSB-03 had made everything under the line solid.
+		var d: int = py + cam_y - ride_line
+		return 0x80 if d >= 0 and d < RIDE_DEPTH else 0x00
 	return 0x80 if src.collision_at(px, py + cam_y) >= Pb2AsSol.SOLID else 0x00
 
 

@@ -1832,7 +1832,10 @@ func weapons_hit(s: int) -> void:
 func arms_hit(s: int) -> void:
 	if guest_arms.is_empty():
 		return
-	if (z60 & 0x80) != 0 or (z60 & 0x3F) == 0:
+	if (z60 & 0x80) != 0:
+		_arms_on_item(s)                # RULES-11
+		return
+	if (z60 & 0x3F) == 0:
 		return                          # $869C -- picked up, or hurts for none
 	if (z60 & 0x20) != 0:
 		return                          # $86A0
@@ -1856,6 +1859,41 @@ func arms_hit(s: int) -> void:
 				spend.call(j, n)
 			if (mind[s] & 0x80) != 0:
 				return
+
+
+## RULES-11 (I-5 / ITMQ-01, принято по рекомендации 2026-12-25) -- a guest's
+## weapon does to a thing to pick up what the hero's own four slots do at
+## $8027: "?" opens ($82AE), alpha turns to beta and back ($85F8/$85FC).  Only
+## those three; a guest never picks anything up with a weapon.  His shot has no
+## picture whose `_hit_of` could set the nine-picture rest ($859A), so the rest
+## is kept here the way `arms_hit` keeps it for a blow: a thing touched in the
+## last nine pictures is passed over, and the touch itself starts the count.
+func _arms_on_item(s: int) -> void:
+	var what: int = z60 & 0x0F
+	if what != 0x03 and what != 0x05 and what != 0x06:
+		return
+	if cool[s] < 0x09 or (mind[s] & 0x80) != 0:
+		return
+	for g in guest_arms:
+		var arms: Array = g[0]
+		var spend: Callable = g[1]
+		for j in range(arms.size()):
+			var arm: Array = arms[j]
+			if arm.size() != 4:
+				continue
+			if not _arm_on_thing(s, int(arm[0]), int(arm[1]), int(arm[2])):
+				continue
+			match what:
+				0x03:
+					kind[s] = 0x02      # $82AE -- the "?" opens
+				0x05:
+					mind[s] = 0x09      # $85F8
+				0x06:
+					mind[s] = 0x08      # $85FC
+			cool[s] = 0
+			if spend.is_valid():
+				spend.call(j, 1)
+			return
 
 
 ## $876D with the shot's numbers handed in: the shot is a point, grown by what

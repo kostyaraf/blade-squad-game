@@ -30,6 +30,7 @@ func enter(flow: bool = true) -> bool:
 
 func prepare() -> void:
 	two.live_session = true
+	gear.level_game = two.game
 	if two.game == Pb3Pair.SOL:
 		two.host_fade = SolFade.new()
 		two.host_fade.table = PackedByteArray(two.solv.palette)
@@ -107,10 +108,12 @@ func advance(frame: int, words: Array) -> String:
 	for word in words:
 		play_words.append(int(word) & ~(Pad.START | Pad.SELECT))
 	two.step(play_words)
-	if two.host_status != null:
-		# Native pickups/refills write the same resource; keep their result.
-		gear.energy = two.host_status.energy
-		gear.tanks = two.host_status.tanks
+	var owner: Pb2Status = _bar_of_level()
+	if owner != null:
+		# Native pickups/refills write the level's status; with nobody of
+		# Power Blade hosting, that status stands for the first player's bar.
+		owner.energy = two.host_status.energy
+		owner.tanks = two.host_status.tanks
 	return resolve()
 
 
@@ -251,6 +254,16 @@ func _sync_gear() -> void:
 				pool.clear(k)
 			gear.clear_shots[i] = false
 
-	if two.host_status != null:
-		two.host_status.energy = gear.energy
-		two.host_status.tanks = gear.tanks
+	var owner: Pb2Status = _bar_of_level()
+	if owner != null:
+		two.host_status.energy = owner.energy
+		two.host_status.tanks = owner.tanks
+
+
+## RULES-2 -- whose bar the level's own status has to follow.  A Power Blade
+## host's status *is* his bar (`prepare`), so nothing is copied; an area with
+## no Nova in it keeps a status of its own, and its capsules feed player one.
+func _bar_of_level() -> Pb2Status:
+	if two.host_status == null or gear.st.has(two.host_status):
+		return null
+	return gear.st[0]

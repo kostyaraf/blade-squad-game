@@ -138,17 +138,18 @@ func show_bar(gear: Pb3Gear, pair: Pb3Pair = null) -> void:
 	_name.visible = false
 	(get_node("back") as ColorRect).visible = false
 	_strip.visible = true
-	var say := "ENERGY %02d  TANKS %d" % [gear.energy, gear.tanks]
-	if pair != null:
-		say += "\n"
+	# RULES-2 -- every player has his own bar, so it is shown per player.
+	var say := ""
 	for i in range(gear.who.size()):
-		say += ("   " if i > 0 or pair == null else "") + "P%d" % (i + 1)
+		say += ("   " if i > 0 else "") + "P%d" % (i + 1)
 		if pair != null:
 			var hp: int = pair.sol[i].suit if pair.who[i] == SOL \
 					else pair.things[i].slots[0][Pb2Objects.F_LIFE]
 			if pair.gone[i]:
 				hp = 0
 			say += " HP %d" % hp
+		var bar: Pb2Status = gear.st[i] as Pb2Status
+		say += " EN %02d T%d" % [bar.energy, bar.tanks]
 		if gear.who[i] == SOL:
 			say += " GUN %d" % gear.gun[i]
 		else:

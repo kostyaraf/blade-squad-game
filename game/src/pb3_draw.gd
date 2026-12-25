@@ -21,6 +21,8 @@ class_name Pb3Draw
 ## rule is counted, and where the guest's fourth sprite palette comes from.
 ## `work/re/pb3_draw.md` has all of it, with what was measured beside it.
 
+## RULES-12 -- how far right a guest Solbrain's three letter boxes sit.
+const BOX_SHIFT := 96
 const PB2 := Pb3Pair.PB2
 const SOL := Pb3Pair.SOL
 
@@ -237,6 +239,11 @@ func _host_table() -> void:
 		# picture wrote it as it went, and there is nothing to gather.
 		if two.host_table != null:
 			oam = two.host_table.oam
+			if two.live_session and two.host_sol != null:
+				# RULES-12 -- the strip's corner of the table: the boxes.
+				var b: PackedByteArray = SolSat.box_sprites(two.host_sol)
+				for k in range(SolSat.BOX_OAM, b.size()):
+					oam[k] = b[k]
 		return
 	if two.host_pb2 == null:
 		return
@@ -317,6 +324,11 @@ func _guest_table() -> void:
 			guest_arms = SolWeapon.draw_again(pool, guest_table, vx, vy)
 		# $A6CD -- and his satellite, from the view the picture really has.
 		SolSat.draw_again(pool, guest_table, vx, vy)
+		if two.live_session and two.game == SOL:
+			# RULES-12 -- a second Solbrain's own letters, beside the first's.
+			var b: PackedByteArray = SolSat.box_sprites(pool, BOX_SHIFT)
+			for k in range(SolSat.BOX_OAM, b.size()):
+				guest_table.oam[k] = b[k]
 	guest_oam = guest_table.oam
 
 
