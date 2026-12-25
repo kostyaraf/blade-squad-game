@@ -119,7 +119,8 @@ func _initialize() -> void:
 				if cfg.has("key_types"):
 					for n in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
 						var r4: PackedByteArray = s.two.host_pb2.slots[n]
-						if r4[0] != 0 and cfg.key_types.has(int(r4[0])): key += ",%d" % (r4[Pb2Objects.F_Y] >> int(cfg.get("key_shift", 3)))
+						if r4[0] != 0 and cfg.key_types.has(int(r4[0])): key += ",%d,%d" % [r4[Pb2Objects.F_Y] >> int(cfg.get("key_shift", 3)), r4[Pb2Objects.F_STATE]]
+					if cfg.get("key_storm", false): key += ",%d" % s.two.host_pb2.storm
 				if seen.has(key) and seen[key] >= sc: continue
 				seen[key] = sc
 				cand.append({"snap": null, "wp": wp, "hp": hlife, "score": sc, "par": bi, "mac": mi, "key": key, "pos": w})
