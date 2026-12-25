@@ -80,6 +80,8 @@ static func _merge(cur, saved):
 		if typeof(cur) != TYPE_ARRAY:
 			return _cp(saved, {}, [])
 		var a: Array = cur
+		if a.size() == saved.size() and a == saved:
+			return a    # equal by value (objects by identity): nothing to write
 		a.resize(saved.size())
 		for i in range(saved.size()):
 			a[i] = _merge(a[i], saved[i])
@@ -88,6 +90,8 @@ static func _merge(cur, saved):
 		if typeof(cur) != TYPE_DICTIONARY:
 			return _cp(saved, {}, [])
 		var d: Dictionary = cur
+		if d.size() == saved.size() and d == saved:
+			return d
 		for k in d.keys():
 			if not saved.has(k): d.erase(k)
 		for k in saved.keys():
