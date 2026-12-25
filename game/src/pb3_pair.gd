@@ -739,6 +739,9 @@ func step(pads: Array) -> void:
 						gone[i] = true
 		if not _sol_departing(i) and _below_area(i):
 			gone[i] = true
+		if live_session and who[i] == SOL and not _sol_departing(i) \
+				and _sol_off_foot(i):
+			gone[i] = true
 
 
 ## Out of the bottom of the area -- in both games the fall that kills.
@@ -773,6 +776,17 @@ func _off_foot(i: int) -> bool:
 	if hi != 0 and hi < 0x80:
 		return true
 	return ((pb2[i].y >> 8) & 0xFF) >= 0xC7
+
+
+## GAP-20 (owner, option 1; QAI-03) -- the Solbrain hero in a Power Blade
+## room ends where the Power Blade hero does: feet on screen line $C7 or
+## below it ($A17A, `_off_foot`).  No cartridge has this pair; the rule is the
+## owner's.  Without it a room that climbs by itself ($2E, p4.1) leaves him
+## pinned by `_hold_them_in` at line $EF in thin air for ever.
+func _sol_off_foot(i: int) -> bool:
+	if game != PB2 or who[i] != SOL:
+		return false
+	return screen_of(i).y >= 0xC7
 
 
 ## The controller is polled even when world motion is paused. A held jump
