@@ -128,6 +128,7 @@ func sol_pool() -> void:
 	check(two.foe_aim != null and o.foe_aim == two.foe_aim, "two heroes: the stage has an aim")
 	two._mirror_them()
 	var h: Array = two.foe_aim.heroes
+	check(o.shot_aim != null and o.shot_aim.heroes == h, "shots share the list")
 	check(int(h[0][0]) == two.sol[0].x and int(h[0][1]) == two.sol[0].y, "host in his own sixteenths")
 	var w: Vector2i = two.world_of(1)
 	check(absi((int(h[1][0]) >> 4) - w.x) <= 1, "guest in the stage's sixteenths")
@@ -149,4 +150,12 @@ func sol_pool() -> void:
 	o.foe_aim.forget(slot)
 	check(not o.aim_on(slot) and o.hero_x == host_x, "beside the host nothing changes")
 	o.aim_off()
+	# Shots of the second pool ($B2E9) keep their own choices.
+	o.shot_aim.heroes = two.foe_aim.heroes
+	o.s_kind[5] = 0x8A
+	o.s_x[5] = 0x2F00
+	o.s_y[5] = 0x800
+	check(o.shot_aim_on(5) and o.hero_x == 0x3000, "a shot near the guest leans to him")
+	o.aim_off()
+	check(o.hero_x == host_x, "and the host is back after it")
 	s.leave()

@@ -699,6 +699,15 @@ func aim_on(s: int) -> bool:
 	return _aim_swap(foe_aim, s, id[s], x[s], y[s])
 
 
+## The same for shot `i` of the second pool ($B2E9), which keeps its own
+## choices because its places are numbered apart from the things'.
+var shot_aim: Pb3Aim = null
+
+
+func shot_aim_on(i: int) -> bool:
+	return _aim_swap(shot_aim, i, s_kind[i], s_x[i], s_y[i])
+
+
 func _aim_swap(a: Pb3Aim, n: int, kind: int, px: int, py: int) -> bool:
 	var k: int = a.target(n, kind, px, py)
 	if k < 0 or bool(a.heroes[k][3]):

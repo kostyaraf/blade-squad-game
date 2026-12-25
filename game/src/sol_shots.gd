@@ -26,7 +26,14 @@ static func step(o: SolObjects) -> void:
 	for i in range(SolObjects.SHOTS - 1, -1, -1):
 		if o.s_kind[i] == 0:
 			continue
+		if o.shot_aim == null:
+			_run(o, i)
+			continue
+		# RULES-14 (C-3) -- a shot that leans towards the hero leans towards
+		# the nearer of two.
+		o.shot_aim_on(i)
 		_run(o, i)
+		o.aim_off()
 
 
 ## $B304 -- which of the two tables, and which entry of it.

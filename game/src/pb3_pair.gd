@@ -654,6 +654,7 @@ func _raise_flow() -> void:
 		else:
 			foe_aim = Pb3Aim.new(SolObjects.SLOTS)
 			host_sol.foe_aim = foe_aim
+			host_sol.shot_aim = Pb3Aim.new(SolObjects.SHOTS)
 	_mirror_them()
 
 
@@ -1311,6 +1312,8 @@ func _aim_heroes() -> void:
 			at = Vector2i(w.x << 4, (_hero_y(w.y) - SolPlayer.FOOT_DY / 16) << 4)
 		out.append([at.x, at.y, f, i == host])
 	foe_aim.heroes = out
+	if game == SOL and host_sol.shot_aim != null:
+		host_sol.shot_aim.heroes = out
 
 
 ## Not blinking after a blow: $0416's stun count in Power Blade 2 ($B28C),
