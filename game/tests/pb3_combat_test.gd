@@ -39,7 +39,7 @@ func recorded_combat() -> void:
 				damaged = true
 				var board := Pb3Board.new()
 				board.show_bar(s.gear, s.two)
-				check("HP 15" in board._strip.text and "ENERGY 16" in board._strip.text,
+				check("HP 15" in board._strip.text and "EN 16" in board._strip.text,
 						"HUD distinguishes health and energy")
 				board.free()
 			if s.tick >= 197 and s.tick < 207:

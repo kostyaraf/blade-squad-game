@@ -14,7 +14,8 @@ func check(ok: bool, label: String) -> void:
 
 func visible(oam: PackedByteArray) -> Array:
 	var rows: Array = []
-	for n in range(0, 256, 4):
+	# Below $20 is the strip (RULES-12: the letter boxes), not the hero.
+	for n in range(SolSprites.FWD_START, 256, 4):
 		if oam[n] < 224:
 			rows.append("%03d:%03d:%03d:%03d" % [oam[n], oam[n+1], oam[n+2], oam[n+3]])
 	rows.sort()
