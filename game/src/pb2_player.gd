@@ -2172,6 +2172,11 @@ func _ceiling_class(pose_index: int, row: int) -> int:
 		return 0x82
 	if _class_byte((x >> 8) + desc[1], (y >> 8) + row) & 0x80 \
 			or _class_byte((x >> 8) + desc[2], (y >> 8) + row) & 0x80:
+		if lvl is SolAsPb2 and (lvl as SolAsPb2).ride_line >= 0:
+			# RULES-8 (PB3, M-7) -- on a Solbrain lift map the only solid
+			# thing is the lift's sixteen-line slab, a floor: from under it
+			# he bumps his head ($82) and never takes hold of it.
+			return 0x82
 		return 0x01
 	for i in [1, 2]:
 		# $AE09: which thing it was is written down, the same slot the floor
