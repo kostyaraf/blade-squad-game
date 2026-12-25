@@ -142,6 +142,9 @@ var suit := 8                   # $05C5
 var seen := 0                   # $05CA, the ground he stood in last frame
 var swim := 0                   # $05CC
 var shield := 0                 # $05C8
+## RULES-10 (I-3) -- PB3 only: told which panel was paid for, so that the
+## suit panel can fill the energy bar PB3 gives him.  Empty off a session.
+var panel_bought: Callable = Callable()
 var fuel := 0                   # $05AF
 var step_down := 6              # $5B, what a second push of one jump costs
 var clock := 0                  # $0C, the frame counter the whole game shares
@@ -1201,14 +1204,20 @@ func _floor_tile() -> int:
 
 ## $9E55 -- whether what he has not been paid yet, less what a panel has
 ## already taken, comes to the price.
+##
+## RULES-10 (I-3, GAP-03) -- the purse is the pair's: a guest pays out of the
+## stage's pool, the one the coins are counted into.  For the stage's own hero
+## that is his own pool, as on the cartridge.
 func _afford(price: int) -> bool:
-	return ((pool.hero_bonus - pool.z56) & 0xFFFF) >= price
+	var w: SolObjects = pool.stage_side()
+	return ((w.hero_bonus - w.z56) & 0xFFFF) >= price
 
 
 ## $9E4F -- and the price put on the tab.  $CDE3 takes it off a point a
 ## picture, which is why the count of the strip runs down instead of jumping.
 func _spend(price: int) -> void:
-	pool.z56 = (pool.z56 + price) & 0xFF
+	var w: SolObjects = pool.stage_side()
+	w.z56 = (w.z56 + price) & 0xFF
 
 
 ## $9DBE -- the first panel: a shield, for ten.
@@ -1248,6 +1257,8 @@ func _buy_suit(held: int) -> int:
 	SolSound.want_noise = 0x1F              # $9E23 -- $F1
 	_panel_used()                           # $9E27
 	_spend(price)                           # $9E2A
+	if panel_bought.is_valid():
+		panel_bought.call(SolPanels.SUIT)   # RULES-10 -- and PB3's energy
 	return held
 
 
