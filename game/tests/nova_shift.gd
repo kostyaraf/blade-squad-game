@@ -31,5 +31,6 @@ func _initialize() -> void:
 				var ev2 := s.advance(s.tick, [pads[i]]); n += 1
 				if ev2 != "playing": evs.append("%d:%s" % [n, ev2 + s.message])
 				if s.two == null: dead = n; break
+				if a.size() > 6 and ev2 == "changed": break
 		print("k=", k, " dead=", dead, " end=", n, " life=", (s.two.things[0].slots[0][Pb2Objects.F_LIFE] if s.two != null else -1), " ev=", evs)
 	quit(0)

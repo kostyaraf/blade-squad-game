@@ -22,12 +22,13 @@ func _initialize() -> void:
 			if s.two == null: break
 			var ev := s.advance(s.tick, pad)
 			n += 1
-			if s.two == null: print("DEAD/END at ", n, " ev ", ev); break
+			if s.two == null: print("DEAD/END at ", n, " ev ", ev, " ", s.message); break
 			var w := s.two.world_of(0)
-			var life: int = s.two.things[0].slots[0][Pb2Objects.F_LIFE]
+			var life: int = s.two.sol[0].suit if int(rec.heroes[0]) == 1 else s.two.things[0].slots[0][Pb2Objects.F_LIFE]
 			var line := "%d room %d pos %d,%d life %d ev %s" % [n, s.at, w.x, w.y, life, ev]
 			if args.size() > 4 and args[4] == "dbg":
-				var pl = s.two.pb2[0]
+				var pl = s.two.pb2[0] if int(rec.heroes[0]) == 0 else null
+				if pl == null: continue
 				line += " st %d sub %d vy %d ended %d msg '%s'" % [pl.state, pl.sub, pl.vy, s.two.ended, s.message]
 			elif args.size() > 4:
 				for k in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
