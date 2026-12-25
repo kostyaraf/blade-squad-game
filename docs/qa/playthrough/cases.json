@@ -765,5 +765,18 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "h2-sol/replay.json",
+    "checkpoints": [
+      {
+        "tick": 1042,
+        "all_alive": true
+      },
+      {
+        "tick": 3650,
+        "all_alive": true
+      }
+    ]
   }
 ]
