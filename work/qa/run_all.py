@@ -8,7 +8,7 @@ Optionally (--smoke) the smoke explorer on a short budget.
 
 A check fails on a non-zero exit code, a timeout, or any "SCRIPT ERROR" /
 "SHADER ERROR" / "Parse Error" in the Godot output.  The full output of each
-check goes to a scratch file under $TMPDIR/pb3-qa (deleted on success);
+check goes to a scratch file under $TMPDIR/pb3-qa-<pid> (deleted on success);
 only a one-line verdict per check is printed.
 
     python3 work/qa/run_all.py              # everything (2 Godot at a time)
@@ -35,7 +35,8 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GAME = ROOT / 'game'
 GODOT = os.environ.get('GODOT', '/Applications/Godot_mono.app/Contents/MacOS/Godot')
-SCRATCH = pathlib.Path(os.environ.get('TMPDIR', '/tmp')) / 'pb3-qa'
+# One folder per run: parallel runs (several worktrees) must not share or delete each other's logs.
+SCRATCH = pathlib.Path(os.environ.get('TMPDIR', '/tmp')) / ('pb3-qa-%d' % os.getpid())
 
 # Suites that need oracle input produced by the NES emulator (they read
 # OS.get_cmdline_user_args()[0] and hang without it).  `--oracle` runs them
