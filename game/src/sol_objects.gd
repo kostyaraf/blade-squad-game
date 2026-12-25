@@ -671,7 +671,59 @@ func step(view_x: int, view_y: int, t: SolSprites.Table = null) -> void:
 			cool[s] += 1
 		if t != null:
 			_draw(s, t)
-		SolMinds.run(self, s)
+		if foe_aim == null:
+			SolMinds.run(self, s)
+		else:
+			_run_aimed(s)
+
+
+## RULES-14 (C-3) -- whom a thing is after while two heroes share the stage.
+## Null with one hero, and then $80:$83 is the hero's own, as in the
+## cartridge.  With two the pair hands one over (`Pb3Aim`), and for the length
+## of a thing's turn $80:$83 is the place of the hero it chose.
+var foe_aim: Pb3Aim = null
+
+
+var _aim_keep := Vector2i(-1, 0)
+
+
+func _run_aimed(s: int) -> void:
+	aim_on(s)
+	SolMinds.run(self, s)
+	aim_off()
+
+
+## Point $80:$83 at the hero slot `s` is after; false when that is the
+## stage's own hero and nothing was changed.
+func aim_on(s: int) -> bool:
+	return _aim_swap(foe_aim, s, id[s], x[s], y[s])
+
+
+## The same for shot `i` of the second pool ($B2E9), which keeps its own
+## choices because its places are numbered apart from the things'.
+var shot_aim: Pb3Aim = null
+
+
+func shot_aim_on(i: int) -> bool:
+	return _aim_swap(shot_aim, i, s_kind[i], s_x[i], s_y[i])
+
+
+func _aim_swap(a: Pb3Aim, n: int, kind: int, px: int, py: int) -> bool:
+	var k: int = a.target(n, kind, px, py)
+	if k < 0 or bool(a.heroes[k][3]):
+		return false
+	_aim_keep = Vector2i(hero_x, hero_y)
+	hero_x = int(a.heroes[k][0]) & 0xFFFF
+	hero_y = int(a.heroes[k][1]) & 0xFFFF
+	return true
+
+
+func aim_off() -> void:
+	if _aim_keep.x < 0:
+		return
+	hero_x = _aim_keep.x
+	hero_y = _aim_keep.y
+	_aim_keep = Vector2i(-1, 0)
 
 
 ## The two bytes of arithmetic the minds lean on.  The carry is kept because

@@ -196,17 +196,16 @@ func _pick_50(w: Pb2Objects, s: PackedByteArray) -> void:
 	if s[F_COUNT] != 0:
 		return
 	_face_middle_50(s)                                 # $BDE7
-	var hero: PackedByteArray = w.slots[0]
 	if w.looking_away(s):                              # $C98D
 		_walk_start_50(w, s)
 		s[F_SELF] += 1
 		return
 	# $BC28 -- and he must be on the other half of the room from it.
-	if ((hero[F_X] ^ 0x80) & 0x80) != (s[F_X] & 0x80):
+	if ((w._ax() ^ 0x80) & 0x80) != (s[F_X] & 0x80):
 		_walk_start_50(w, s)
 		s[F_SELF] += 1
 		return
-	if hero[F_Y] >= 0x60 and hero[F_X] >= 0x40 and hero[F_X] < 0xC0:
+	if w._ay() >= 0x60 and w._ax() >= 0x40 and w._ax() < 0xC0:
 		s[F_KIND] = PIC_50_LEAP
 		w.set_speed_side_facing(s, 0xFF, 0x00)
 		w.set_speed_down(s, 0xFA, 0x00)
@@ -327,9 +326,8 @@ func _swing_50(w: Pb2Objects, s: PackedByteArray) -> Array:
 	if w.looking_away(s):                              # $C98D
 		s[F_KIND] = PIC_50_AIM
 		return []
-	var hero: PackedByteArray = w.slots[0]
 	var a: int = w._atan(s[F_X], (s[F_Y] - 0x08) & 0xFF,
-			hero[F_X], (hero[F_Y] - 0x18) & 0xFF)      # $C8B2
+			w._ax(), (w._ay() - 0x18) & 0xFF)      # $C8B2
 	a = (a + 0x40) & 0x7F
 	if (s[F_BITS] & 0x40) != 0:                        # $C990
 		a = (-a) & 0x7F                                # $C858 -> $CAEB
@@ -454,7 +452,7 @@ func _pull_51(w: Pb2Objects, s: PackedByteArray) -> void:
 		i = 0
 		# $BEB0 -- and in the last band it is not the hero it looks at but
 		# which half of the screen he stands in.
-		back = w.slots[0][F_X] >= 0x80
+		back = w._ax() >= 0x80
 	if back:
 		w.sub_speed_side(s, PULL_51[i])                # $BEC7 -> $C915
 		if s[F_VX] >= 0x80 and s[F_VX] < 0xFF:
@@ -907,9 +905,8 @@ func _rise_52(w: Pb2Objects, s: PackedByteArray) -> void:
 func _shot_up_52(w: Pb2Objects, s: PackedByteArray) -> bool:
 	if w.looking_away(s):                              # $C98D
 		return false
-	var hero: PackedByteArray = w.slots[0]
 	var ang: int = w._atan(s[F_X], (s[F_Y] - 0x06) & 0xFF,
-			hero[F_X], (hero[F_Y] - 0x18) & 0xFF)      # $C8B2
+			w._ax(), (w._ay() - 0x18) & 0xFF)      # $C8B2
 	if ((ang + 0x20) & 0x7F) >= SHOT_52_ARC:
 		return false
 	var off: int = 0x14 if (s[F_BITS] & 0x40) != 0 else 0xEC   # $C990
@@ -926,9 +923,8 @@ func _shot_down_52(w: Pb2Objects, s: PackedByteArray) -> bool:
 	if w.looking_away(s):                              # $C98D
 		return false
 	var off: int = 0x0A if (s[F_BITS] & 0x40) != 0 else 0xF6   # $C990
-	var hero: PackedByteArray = w.slots[0]
 	var ang: int = w._atan((s[F_X] + off) & 0xFF, s[F_Y],
-			hero[F_X], (hero[F_Y] - 0x18) & 0xFF)      # $C8B2
+			w._ax(), (w._ay() - 0x18) & 0xFF)      # $C8B2
 	if ((ang - 0x20) & 0x7F) >= SHOT_52_ARC:
 		return false
 	if w.make_child_aimed(s, off, 0x06, SHOT_52,
@@ -1233,7 +1229,7 @@ func _walk_53(w: Pb2Objects, n: int, s: PackedByteArray) -> void:
 		_walk_on_53(w, s)
 		return
 	var far: int = w.hero_side(s)[0]                   # $C93C
-	var hy: int = w.slots[0][F_Y]                      # $04C6
+	var hy: int = w._ay()                      # $04C6
 	if hy >= HERO_53_LOW:                              # $BE08 -- he is low
 		if far >= REACH_53[3]:
 			_walk_end_53(w, s)
@@ -1538,7 +1534,7 @@ func _walk_54(w: Pb2Objects, n: int, s: PackedByteArray) -> void:
 	var go := false
 	if s[F_KEEP2] == 0 and w.hero_side(s)[0] < RISE_54_NEAR:   # $C93C
 		s[F_KEEP2] = (s[F_KEEP2] + 1) & 0xFF
-		go = w.slots[0][F_Y] < RISE_54_HIGH            # $BBFF
+		go = w._ay() < RISE_54_HIGH            # $BBFF
 	if not go and not _arm_coming_54(w, s):            # $BD75
 		return
 	w.set_speed_down(s, 0x00, 0x00)                    # $C909
@@ -1814,7 +1810,7 @@ func _place_55(w: Pb2Objects, s: PackedByteArray) -> void:
 	var r: int = w.random()                            # $C939
 	s[F_Y] = ((r & HIGH_55[0]) + HIGH_55[1]
 			+ (1 if w.rng_carry else 0)) & 0xFF
-	var hero: int = w.slots[0][F_X]                    # $0508
+	var hero: int = w._ax()                    # $0508
 	var away: int = AWAY_55[0] if hero < 0x80 else AWAY_55[1]
 	s[F_X] = (away + hero) & 0xFF
 	w.face_hero(s)                                     # $C8FD
@@ -1890,9 +1886,8 @@ func _throw_fan_55(w: Pb2Objects, s: PackedByteArray) -> void:
 		return
 	if s[F_COUNT] == AT_55_AIM:
 		w.face_hero(s)                                 # $C8FD
-		var hero: PackedByteArray = w.slots[0]
-		var ang: int = w._atan(s[F_X], s[F_Y], hero[F_X],
-				(hero[F_Y] + FAN_55_LIFT) & 0xFF)      # $C8B2
+		var ang: int = w._atan(s[F_X], s[F_Y], w._ax(),
+				(w._ay() + FAN_55_LIFT) & 0xFF)      # $C8B2
 		s[F_KEEP] = (ang - FAN_55_OPEN) & 0xFF
 		return
 	if s[F_COUNT] != AT_55_FAN:
@@ -2032,9 +2027,8 @@ func _shoot_56(w: Pb2Objects, s: PackedByteArray) -> void:
 	# $BE2E -- the two that aim work the line out first and give it up if he
 	# is behind them.
 	var mag2: int = _speed_56(s)
-	var hero: PackedByteArray = w.slots[0]
 	var ang: int = w._atan((_side_56(s) + s[F_X]) & 0xFF, s[F_Y],
-			hero[F_X], (hero[F_Y] + AIM_56_LIFT) & 0xFF)   # $C8B2
+			w._ax(), (w._ay() + AIM_56_LIFT) & 0xFF)   # $C8B2
 	if ((ang + AIM_56_TURN) & 0x7F) >= AIM_56_ARC:     # $BE51
 		_turn_round_56(s)
 		return
