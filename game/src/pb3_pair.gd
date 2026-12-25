@@ -498,6 +498,11 @@ func begin(spots: Array, flow: bool = false) -> void:
 		eye.place(want >> 8, want & 0xFF, 0, 0)
 	for i in range(spots.size()):
 		place_at(i, Vector2i(spots[i]))
+		# QAI-11 -- $F04C turns the walk-on to face the way the area says
+		# (bit six of $042C, set when the place is past the middle of the
+		# screen), and the first throw goes that way: p1.5 opens facing left.
+		if game == PB2 and who[i] == PB2:
+			pb2[i].face_left = pb2v.start_face != 0
 	_remember()
 	started = true
 	flowing = flow
