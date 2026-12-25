@@ -145,6 +145,9 @@ var hold_b_n := 0
 ## What $9A29 answered when it was asked and did not take hold: $01 nothing
 ## was tried, $80 there is floor under his feet, $00 there was nothing to take.
 var grab_kind := 0
+## $0534:$054A, $0560:$0576 and $051E as `Pb2Turn.mirror` last put them in
+## his row; empty until it has.  See `_take_row`.
+var told := PackedInt32Array()
 
 
 func _init(level: Pb2Level) -> void:
@@ -182,6 +185,8 @@ func step(buttons: int, pressed: int, camera: int,
 	# cell before his step begins.  What it left there is his to keep, and the
 	# level puts its own word on top of it.
 	scale = world.slots[0][Pb2Objects.F_HOLD] if world != null else grip
+	if world != null:
+		_take_row(world.slots[0])
 	sunk = (held & 0x40) != 0
 	ticks = (ticks + 1) & 0xFF          # $8E1A
 	# $D34D runs before his update: the objects are kept in the camera's frame
@@ -226,9 +231,45 @@ func step(buttons: int, pressed: int, camera: int,
 		else:
 			net_release_ticks = 0
 	# $8E49 -- and the cell is wiped, so that the next thing to write into it
-	# writes into an empty one.
+	# writes into an empty one.  $8E32 wipes the two shift accumulators the
+	# same way ($05CE:$05E4, $05FA:$0610).
 	if world != null:
-		world.slots[0][Pb2Objects.F_HOLD] = 0
+		var row: PackedByteArray = world.slots[0]
+		row[Pb2Objects.F_HOLD] = 0
+		row[Pb2Objects.F_SELF] = 0
+		row[Pb2Objects.F_COUNT] = 0
+		row[Pb2Objects.F_KEEP] = 0
+		row[Pb2Objects.F_KEEP2] = 0
+
+
+## $CF1C before $CF20 -- the things take their turn before he does, and some
+## of them write straight into his row: what he grabs in the storm areas
+## ($A50B) lifts him ($0534:$054A and the shift $0610:$05FA), holds him
+## ($0560:$0576, $051E) and lets him go with a push ($05CE:$05E4); the hand
+## ($B198) and the fifth boss ($BCF2) throw him.  His own step then runs on
+## those numbers, because on the cartridge they are his numbers.  Here he
+## keeps his own, so what a thing wrote is taken over before the step: the two
+## shifts outright (wiped after every step, so they hold only what the things
+## put there), and a speed or the fraction of his place only where it differs
+## from what the mirror wrote after his last step (QAI-12, p2.3).
+func _take_row(s: PackedByteArray) -> void:
+	dx = _word(s[Pb2Objects.F_COUNT], s[Pb2Objects.F_SELF])
+	dy = _word(s[Pb2Objects.F_KEEP2], s[Pb2Objects.F_KEEP])
+	if told.size() != 3:
+		return
+	var v: int = (s[Pb2Objects.F_VY] << 8) | s[Pb2Objects.F_VYFR]
+	if v != told[0]:
+		vy = _word(s[Pb2Objects.F_VY], s[Pb2Objects.F_VYFR])
+	var h: int = (s[Pb2Objects.F_VX] << 8) | s[Pb2Objects.F_VXFR]
+	if h != told[1]:
+		vx = _word(s[Pb2Objects.F_VX], s[Pb2Objects.F_VXFR])
+	if s[Pb2Objects.F_XFR] != told[2]:
+		x = (x & ~0xFF) | s[Pb2Objects.F_XFR]
+
+
+static func _word(hi: int, lo: int) -> int:
+	var v: int = ((hi & 0xFF) << 8) | (lo & 0xFF)
+	return v - 0x10000 if v >= 0x8000 else v
 
 
 ## $8EC1 -- standing, walking, and everything that starts from the ground.
