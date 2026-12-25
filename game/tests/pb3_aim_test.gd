@@ -29,6 +29,7 @@ func run() -> void:
 	rule()
 	alone()
 	pb2_pool()
+	sol_pool()
 	print("%d of %d aim checks failed" % [failed, checks])
 	quit(1 if failed else 0)
 
@@ -68,6 +69,9 @@ func rule() -> void:
 func alone() -> void:
 	var s: Pb3Session = session([0], 0)
 	check(s.two.foe_aim == null and s.two.host_pb2.foe_aim == null, "one Nova: no aim")
+	s.leave()
+	s = session([1], 63)
+	check(s.two.foe_aim == null and s.two.host_sol.foe_aim == null, "one Solbrain: no aim")
 	s.leave()
 
 
@@ -113,4 +117,36 @@ func pb2_pool() -> void:
 	check(o._ax() == 0xF0, "the host is blinking: the guest")
 	o.aim_x = -1
 	two.things[0].slots[0][Pb2Objects.F_STUN] = 0
+	s.leave()
+
+
+## A Solbrain stage with Solbrain at home and Nova as the guest.
+func sol_pool() -> void:
+	var s: Pb3Session = session([1, 0], 63)
+	var two: Pb3Pair = s.two
+	var o: SolObjects = two.host_sol
+	check(two.foe_aim != null and o.foe_aim == two.foe_aim, "two heroes: the stage has an aim")
+	two._mirror_them()
+	var h: Array = two.foe_aim.heroes
+	check(int(h[0][0]) == two.sol[0].x and int(h[0][1]) == two.sol[0].y, "host in his own sixteenths")
+	var w: Vector2i = two.world_of(1)
+	check(absi((int(h[1][0]) >> 4) - w.x) <= 1, "guest in the stage's sixteenths")
+	var host_x: int = o.hero_x
+	var slot := 3
+	o.id[slot] = 0x21
+	# Put the thing just beside the guest and far from the host.
+	two.foe_aim.heroes = [[0x1000, 0x800, Pb3Aim.ALIVE | Pb3Aim.OPEN, true],
+			[0x3000, 0x800, Pb3Aim.ALIVE | Pb3Aim.OPEN, false]]
+	o.x[slot] = 0x3100
+	o.y[slot] = 0x800
+	check(o.aim_on(slot) and o.hero_x == 0x3000, "in its turn $80:$81 is the guest's")
+	o.carry = 1
+	o.far_x(slot)
+	check(o.z94 < 0x80, "and the guest is to its left")
+	o.aim_off()
+	check(o.hero_x == host_x, "after its turn the host's again")
+	o.x[slot] = 0x1100
+	o.foe_aim.forget(slot)
+	check(not o.aim_on(slot) and o.hero_x == host_x, "beside the host nothing changes")
+	o.aim_off()
 	s.leave()

@@ -651,6 +651,9 @@ func _raise_flow() -> void:
 		if game == PB2:
 			foe_aim = Pb3Aim.new(Pb2Objects.SLOTS)
 			host_pb2.foe_aim = foe_aim
+		else:
+			foe_aim = Pb3Aim.new(SolObjects.SLOTS)
+			host_sol.foe_aim = foe_aim
 	_mirror_them()
 
 
