@@ -645,6 +645,12 @@ func _raise_flow() -> void:
 			guest_at[i] = [carrier, [0x01, 0, 0, 0x10, 0x10]]
 			host_sol.more_guests.append(guest_at[i])
 			host_sol.guest_arms.append([arms[i], _arm_spent.bind(i)])
+	# RULES-14 (C-3) -- with two heroes a thing goes for the nearer one.
+	foe_aim = null
+	if who.size() >= 2:
+		if game == PB2:
+			foe_aim = Pb3Aim.new(Pb2Objects.SLOTS)
+			host_pb2.foe_aim = foe_aim
 	_mirror_them()
 
 
@@ -1269,6 +1275,48 @@ func _mirror_them() -> void:
 			_guest_into_sol(i)
 		# Э5.8 -- and what he is carrying, beside what he is.
 		_arms_of(i)
+	_aim_heroes()
+
+
+## RULES-14 (C-3, GAP-50) -- the heroes a thing of the level may go for, in
+## the host pool's own units, the level's own hero first.  `Pb3Aim` picks.
+var foe_aim: Pb3Aim = null
+
+func _aim_heroes() -> void:
+	if foe_aim == null:
+		return
+	var out: Array = []
+	var order: Array[int] = []
+	if host >= 0:
+		order.append(host)
+	for i in range(who.size()):
+		if i != host:
+			order.append(i)
+	for i in order:
+		var f := 0
+		if not gone[i] and (_health_pb2(i) if game == PB2 else _health_sol(i)) > 0:
+			f = Pb3Aim.ALIVE
+			if _open_to_blows(i):
+				f |= Pb3Aim.OPEN
+		var at := Vector2i.ZERO
+		if game == PB2:
+			at = screen_of(i)
+		elif who[i] == SOL:
+			at = Vector2i(sol[i].x, sol[i].y)
+		else:
+			var w: Vector2i = world_of(i)
+			at = Vector2i(w.x << 4, (_hero_y(w.y) - SolPlayer.FOOT_DY / 16) << 4)
+		out.append([at.x, at.y, f, i == host])
+	foe_aim.heroes = out
+
+
+## Not blinking after a blow: $0416's stun count in Power Blade 2 ($B28C),
+## $05C2/$05A3 in Solbrain ($8352).
+func _open_to_blows(i: int) -> bool:
+	if who[i] == PB2:
+		return things[i].slots[0][Pb2Objects.F_STUN] == 0
+	var p: SolPlayer = sol[i]
+	return not (p.hurt != 0 and p.timer < 0x20)
 
 
 ## Translate Solbrain's idle/grounded condition for $B5B7 without changing

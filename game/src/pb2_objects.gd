@@ -788,6 +788,37 @@ var guest_drawn := false
 var terrain_strike: Callable = Callable()
 
 
+## RULES-14 (C-3) -- whom the thing taking its turn is after.  Null while the
+## level has one hero, and then every question below is asked of $0400 as the
+## cartridge asks it.  With two heroes the pair hands one over (`Pb3Aim`) and
+## `turns` points `aim_x`/`aim_y` at the chosen hero for the length of each
+## turn; -1 means the chosen one is the row at $0400 itself, read live.
+var foe_aim: Pb3Aim = null
+var aim_x := -1
+var aim_y := 0
+
+
+## $0508 / $04C6 as an aiming mind reads them: the hero it is after.
+func _ax() -> int:
+	return slots[0][F_X] if aim_x < 0 else aim_x
+
+
+func _ay() -> int:
+	return slots[0][F_Y] if aim_x < 0 else aim_y
+
+
+## RULES-14 -- before the turn of the thing in place `n`, settle whom it is after.
+func _aim_at(n: int, s: PackedByteArray) -> void:
+	aim_x = -1
+	var x: int = (Pb2Objects._signed(s[F_XHI]) << 8) | s[F_X]
+	var y: int = (Pb2Objects._signed(s[F_YHI]) << 8) | s[F_Y]
+	var k: int = foe_aim.target(n, s[F_TYPE], x, y)
+	if k < 0 or bool(foe_aim.heroes[k][3]):
+		return
+	aim_x = int(foe_aim.heroes[k][0]) & 0xFF
+	aim_y = int(foe_aim.heroes[k][1]) & 0xFF
+
+
 ## Everyone in the room who is not the row at $0400, as `[row, box]`.
 func guest_list() -> Array:
 	var out: Array = []
@@ -1336,7 +1367,7 @@ func _wait_3c(s: PackedByteArray) -> void:
 	# when he himself is up above.
 	if s[F_Y] < 0x50:
 		set_speed_down(s, 0xFC, 0x00)                  # $BEB9 with 00 FC
-	elif slots[0][F_Y] < 0x50:
+	elif _ay() < 0x50:
 		set_speed_down(s, 0xF9, 0x00)                  # $BEB9 with 00 F9
 	else:
 		set_speed_down(s, 0xFA, 0x00)                  # $BEB9 with 00 FA
@@ -1479,7 +1510,10 @@ func turns() -> Array:
 			# knows which thing asked because the turn runs with the place in
 			# X.  Nothing else in the engine reads it.
 			Pb2Sound.at_slot = n
+			if foe_aim != null:
+				_aim_at(n, s)
 			call(mind, n, s)
+			aim_x = -1
 			Pb2Sound.at_slot = -1
 	lift_line()                                        # $8E20 -> $B570
 	return gone
@@ -1713,7 +1747,7 @@ func hero_is_left(s: PackedByteArray) -> bool:
 		return false
 	if s[F_XHI] != 0:
 		return true
-	return s[F_X] >= slots[0][F_X]
+	return s[F_X] >= _ax()
 
 
 ## $F9C5 -- face him: bit 6 set means he is on the far side.
@@ -1732,7 +1766,7 @@ func face_hero(s: PackedByteArray) -> void:
 func hero_side(s: PackedByteArray) -> Array:
 	if s[F_XHI] != 0:
 		return [s[F_XHI], s[F_XHI] < 0x80, true]
-	var d: int = s[F_X] - slots[0][F_X]
+	var d: int = s[F_X] - _ax()
 	if d < 0:
 		return [-d, false, false]
 	return [d, true, false]
@@ -1742,7 +1776,7 @@ func hero_side(s: PackedByteArray) -> Array:
 func hero_down(s: PackedByteArray) -> Array:
 	if s[F_YHI] != 0:
 		return [s[F_YHI], s[F_YHI] < 0x80, true]
-	var d: int = s[F_Y] - slots[0][F_Y]
+	var d: int = s[F_Y] - _ay()
 	if d < 0:
 		return [-d, false, false]
 	return [d, true, false]
@@ -1760,7 +1794,7 @@ func hero_down(s: PackedByteArray) -> Array:
 ## $C98D in the game is written against that, so the answer is kept as it is
 ## and the name is made to match.
 func looking_away(s: PackedByteArray) -> bool:
-	var he_is_right: bool = s[F_X] < slots[0][F_X]
+	var he_is_right: bool = s[F_X] < _ax()
 	return he_is_right != ((s[F_BITS] & 0x40) != 0)
 
 
@@ -2258,7 +2292,7 @@ static func _signed(b: int) -> int:
 
 ## $CAF1 ($C870) -- how far the hero is above or below, as a plain length.
 func hero_gap_down(s: PackedByteArray) -> int:
-	var d: int = s[F_Y] - slots[0][F_Y]
+	var d: int = s[F_Y] - _ay()
 	return d if d >= 0 else -d
 
 
@@ -2458,10 +2492,10 @@ func aim_clock(s: PackedByteArray, every: int, off: int) -> void:
 	s[F_KEEP] = (s[F_KEEP] - 1) & 0xFF
 	if s[F_KEEP] == 0:
 		s[F_KEEP] = every
-		var tx: int = slots[0][F_X] + _signed(off)     # $FF11
+		var tx: int = _ax() + _signed(off)     # $FF11
 		if tx < 0 or tx > 0xFF:                        # $FF1B
-			tx = slots[0][F_X]
-		s[F_COUNT] = _atan(s[F_X], s[F_Y], tx, slots[0][F_Y])
+			tx = _ax()
+		s[F_COUNT] = _atan(s[F_X], s[F_Y], tx, _ay())
 	aim_turn(s)
 
 
@@ -2489,8 +2523,8 @@ func aim_turn(s: PackedByteArray) -> void:
 ## whole of it and lays it in whichever of the two places makes the sign come
 ## out right for $F6E2, leaving the other at nought.
 func aim_at_hero_wide(s: PackedByteArray) -> int:
-	var a: Array = _halve16(s[F_XHI], s[F_X], 0x00, slots[0][F_X])
-	var b: Array = _halve16(s[F_YHI], s[F_Y], 0x00, slots[0][F_Y])
+	var a: Array = _halve16(s[F_XHI], s[F_X], 0x00, _ax())
+	var b: Array = _halve16(s[F_YHI], s[F_Y], 0x00, _ay())
 	return _atan(a[0], b[0], a[1], b[1])
 
 
@@ -2532,8 +2566,8 @@ func ground_or_die(n: int, s: PackedByteArray) -> void:
 ## $FD41 ($C98D) -- is it looking his way, and how far off sideways is he?
 ## The answer is the pair; the first is true when the two agree.
 func facing_hero(s: PackedByteArray) -> Array:
-	var right: bool = s[F_X] < slots[0][F_X]           # $CADB
-	var d: int = (s[F_X] - slots[0][F_X]) & 0xFF
+	var right: bool = s[F_X] < _ax()           # $CADB
+	var d: int = (s[F_X] - _ax()) & 0xFF
 	if right:
 		d = (-d) & 0xFF
 	var looks_right: bool = (s[F_BITS] & 0x40) != 0
@@ -2544,13 +2578,13 @@ func facing_hero(s: PackedByteArray) -> Array:
 ## bytes of the two places.  A hero a whole screen off therefore reads as
 ## being close, which is what the cartridge does and so what is kept.
 func apart_side(s: PackedByteArray) -> int:
-	var d: int = (s[F_X] - slots[0][F_X]) & 0xFF
-	return d if s[F_X] >= slots[0][F_X] else (-d) & 0xFF
+	var d: int = (s[F_X] - _ax()) & 0xFF
+	return d if s[F_X] >= _ax() else (-d) & 0xFF
 
 
 func apart_down(s: PackedByteArray) -> int:
-	var d: int = (s[F_Y] - slots[0][F_Y]) & 0xFF
-	return d if s[F_Y] >= slots[0][F_Y] else (-d) & 0xFF
+	var d: int = (s[F_Y] - _ay()) & 0xFF
+	return d if s[F_Y] >= _ay() else (-d) & 0xFF
 
 
 ## $FC1F ($C960) -- повернуть назад там, где земля впереди кончилась.  Щуп
@@ -2591,11 +2625,11 @@ static func divide16(num: int, den: int) -> int:
 ## в младших байтах и кладётся в старший байт делимого, так что ответ сам
 ## ложится в целое и дробное скорости.
 func set_speed_reach(s: PackedByteArray, frames: int, lift: int) -> void:
-	var dx: int = (slots[0][F_X] - s[F_X]) & 0xFF
+	var dx: int = (_ax() - s[F_X]) & 0xFF
 	var q: int = divide16((dx << 8) & 0xFFFF, frames)
 	s[F_VXFR] = q & 0xFF
 	s[F_VX] = (q >> 8) & 0xFF
-	var dy: int = (slots[0][F_Y] - s[F_Y]) & 0xFF
+	var dy: int = (_ay() - s[F_Y]) & 0xFF
 	q = divide16((dy << 8) & 0xFFFF, frames)
 	s[F_VYFR] = q & 0xFF
 	s[F_VY] = ((q >> 8) + lift) & 0xFF                 # $FEA3
@@ -4116,7 +4150,7 @@ func _pick_42(n: int, s: PackedByteArray) -> void:
 ## column is thrown half a screen over instead.
 func _random_x_42(s: PackedByteArray) -> void:
 	s[F_X] = random()                                  # $C939
-	var d: int = (s[F_X] - slots[0][F_X]) & 0xFF
+	var d: int = (s[F_X] - _ax()) & 0xFF
 	if d >= 0x80:
 		d = (-d) & 0xFF                                # $C858
 	if d < 0x10:
@@ -4265,8 +4299,8 @@ func make_child_at_hero(s: PackedByteArray, side: int, down: int, what: int,
 	if (y >> 8) & 0xFF:
 		return -1
 	# $F951
-	var ang: int = _atan(x & 0xFF, y & 0xFF, slots[0][F_X],
-			(slots[0][F_Y] + 0xF6) & 0xFF)
+	var ang: int = _atan(x & 0xFF, y & 0xFF, _ax(),
+			(_ay() + 0xF6) & 0xFF)
 	for k in range(FIRST_LIVE, FIRST_PLACED):          # $CB1B
 		var c: PackedByteArray = slots[k]
 		if c[F_TYPE] != 0:
@@ -5357,7 +5391,7 @@ func _wake_37(s: PackedByteArray) -> void:
 	set_speed_side_at_hero(s, 0x00, 0x80)              # $BEBF with 80 00
 	turn_about(s)                                      # $C91B
 	set_speed_down(s, 0x00, 0x80)                      # $BEB9 with 80 00
-	if s[F_Y] >= slots[0][F_Y]:
+	if s[F_Y] >= _ay():
 		flip_speed_down(s)                             # $C921
 	start_anim(s, 0x1D if s[F_VY] & 0x80 else 0x1E)    # $C83A
 	s[F_LIFE] = 0x04                                   # $BE5A
@@ -6715,7 +6749,7 @@ func _climb_40(s: PackedByteArray) -> void:
 	if bool(d[2]) or int(d[0]) >= 0x40:                # $B8AB, $B8AD
 		up = bool(d[1])
 	else:
-		up = slots[0][F_Y] >= 0x68                     # $B8B6
+		up = _ay() >= 0x68                     # $B8B6
 	if up:
 		sub_speed_down(s, 0x10)                        # $C90F
 	else:
