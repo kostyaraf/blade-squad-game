@@ -731,13 +731,23 @@ func step(pads: Array) -> void:
 		if live_session and game == PB2 and who[i] == SOL:
 			var p: SolPlayer = sol[i]
 			var feet: int = (p.y >> 4) + 16
+			# $B316/$B520 -- the Power Blade hero is killed by what hurts at
+			# his knees, waist and head (-4, -14, -30 from his last line,
+			# which is one above the floor); the two points under his feet
+			# (+1) only feel belts and mud.  `feet` here is the floor line,
+			# so the same points are one higher.  Asking the floor line
+			# itself killed him standing beside a spike pit he overhung
+			# (QAI-13, p2.3).
 			for dx in [-6, 5]:
-				for dy in [0, -4, -14, -30]:
-					if p.bridge_compact and dy < -14:
+				for dy in [-5, -15, -31]:
+					if p.bridge_compact and dy < -15:
 						continue
 					if (solv as Pb2AsSol).hurts_at((p.x >> 4) + dx, feet + dy):
 						gone[i] = true
 		if not _sol_departing(i) and _below_area(i):
+			gone[i] = true
+		if live_session and who[i] == SOL and not _sol_departing(i) \
+				and _sol_off_foot(i):
 			gone[i] = true
 
 
@@ -773,6 +783,17 @@ func _off_foot(i: int) -> bool:
 	if hi != 0 and hi < 0x80:
 		return true
 	return ((pb2[i].y >> 8) & 0xFF) >= 0xC7
+
+
+## GAP-20 (owner, option 1; QAI-03) -- the Solbrain hero in a Power Blade
+## room ends where the Power Blade hero does: feet on screen line $C7 or
+## below it ($A17A, `_off_foot`).  No cartridge has this pair; the rule is the
+## owner's.  Without it a room that climbs by itself ($2E, p4.1) leaves him
+## pinned by `_hold_them_in` at line $EF in thin air for ever.
+func _sol_off_foot(i: int) -> bool:
+	if game != PB2 or who[i] != SOL:
+		return false
+	return screen_of(i).y >= 0xC7
 
 
 ## The controller is polled even when world motion is paused. A held jump

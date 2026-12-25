@@ -245,6 +245,19 @@ static func mirror(world: Pb2Objects, hero: Pb2Player) -> void:
 	# the rest of the step's order and is left for later.
 	s[Pb2Objects.F_VY] = (hero.vy >> 8) & 0xFF
 	s[Pb2Objects.F_VYFR] = hero.vy & 0xFF
+	# $0560:$0576 and $051E -- his speed across and the fraction of his place,
+	# which a thing holding him overwrites ($A60F).  What is written here is
+	# remembered, so that his next step can tell what a thing wrote over it
+	# (`Pb2Player._take_row`).
+	s[Pb2Objects.F_VX] = (hero.vx >> 8) & 0xFF
+	s[Pb2Objects.F_VXFR] = hero.vx & 0xFF
+	s[Pb2Objects.F_XFR] = hero.x & 0xFF
+	hero.told = PackedInt32Array([hero.vy & 0xFFFF, hero.vx & 0xFFFF,
+			hero.x & 0xFF])
+	# $058C -- the number of the routine his step runs ($8E56), which is what
+	# `sub` is.  What he grabs in the storm areas asks whether it is eight, in
+	# the air ($A52B, $A557); the rail ($A0C9) and the hand ($BA5C) ask too.
+	s[Pb2Objects.F_STATE] = hero.sub
 	# $0416 outright.  `Pb2Player.state` is that byte and nothing else: every
 	# place the cartridge writes it -- $9E26 with the state ($8EBE $00/$04,
 	# $8F89 $08/$05, $8FF5 $10/$07, $A000 $01/$08, $94A6 $04/$10 and the rest),
