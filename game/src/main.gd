@@ -1609,6 +1609,8 @@ func _pb3_gear_word(g: Pb3Gear, i: int) -> String:
 func _pb3_gear_copy(g: Pb3Gear, kinds: Array) -> Pb3Gear:
 	var w := Pb3Gear.new(kinds, g.energy, g.tanks)
 	for i in range(kinds.size()):
+		w.st[i].energy = g.st[i].energy
+		w.st[i].tanks = g.st[i].tanks
 		w.gun[i] = g.gun[i]
 		w.open[i] = g.open[i]
 		w.last_pad[i] = g.last_pad[i]
@@ -1673,15 +1675,17 @@ func _pb3_gear_both(frames: int) -> String:
 	var g := Pb3Gear.new([Pb3Gear.PB2, Pb3Gear.PB2], 16, 0)
 	(g.st[0] as Pb2Status).suit = 1
 	(g.st[1] as Pb2Status).suit = 4
+	# RULES-2 -- two bars now; what both took together is still the sum.
 	var took := 0
 	for f in range(frames):
-		var was: int = g.energy
+		var was: Array = [g.st[0].energy, g.st[1].energy]
 		g.step([0, 0])
-		took += maxi(0, was - g.energy)
-		if g.energy == 0:
-			g.energy = 16
-			for s in g.st:
-				(s as Pb2Status).suit = 1 if s == g.st[0] else 4
+		for k in range(2):
+			var s: Pb2Status = g.st[k]
+			took += maxi(0, int(was[k]) - s.energy)
+			if s.energy == 0:
+				s.energy = 16
+				s.suit = 1 if k == 0 else 4
 	return "shared cells %d apart %d %d" % [took, a, b]
 
 
