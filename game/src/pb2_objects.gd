@@ -786,6 +786,13 @@ var guest_arms: Array = []
 var guest_drawn := false
 ## PB3 only: native foreign terrain destruction, shared by blades, beams and satellites.
 var terrain_strike: Callable = Callable()
+## RULES-9 (I-1, GAP-01) -- PB3 only: who took a collectable.  Called as
+## `pick_hook.call(actor, subtype)` before $B4CD; `actor` is -1 for the row at
+## $0400 and otherwise the player number the pair wrote into the guest's entry
+## (its sixth field).  True means the pair gave the thing out itself and $B4CD
+## is skipped; the thing is still gone and still remembered ($E580) either way.
+## Left empty, everything below is the cartridge unchanged.
+var pick_hook: Callable = Callable()
 
 
 ## RULES-14 (C-3) -- whom the thing taking its turn is after.  Null while the
@@ -893,14 +900,15 @@ func contact() -> void:
 				if row[F_LIFE] != 0 and slots[n][F_TYPE] != 0:
 					_touch(n, row, g[1], int(g[2]) if g.size() > 2 else 0,
 						int(g[3]) if g.size() > 3 else 0,
-						bool(g[4]) if g.size() > 4 else true)
+						bool(g[4]) if g.size() > 4 else true,
+						int(g[5]) if g.size() > 5 else -2)
 		n += 2
 	Pb2Sound.at_slot = -1
 
 
 ## $B285 -- is this one asked about at all, and does the hero reach it?
 func _touch(n: int, hero: PackedByteArray, mine: Array, actor_suit: int = -1,
-		actor_pad: int = -1, actor_ready: bool = true) -> void:
+		actor_pad: int = -1, actor_ready: bool = true, actor: int = -1) -> void:
 	var s: PackedByteArray = slots[n]
 	if s[F_TYPE] == 0x0C:
 		return                                  # a breakable block is scenery
@@ -932,7 +940,7 @@ func _touch(n: int, hero: PackedByteArray, mine: Array, actor_suit: int = -1,
 	if ((int(b[1]) + half_h) & 0xFF) < dy:
 		return
 	if (s[F_MARK] & 0x40) != 0:
-		_pick_up(n)                             # $B4AF
+		_pick_up(n, actor)                      # $B4AF
 		return
 	if (s[F_MARK] & 0x10) != 0:
 		_trip(n, hero, pad_held if actor_pad < 0 else actor_pad, actor_ready) # $B5A5
@@ -982,13 +990,19 @@ func _wound_hero(n: int, hero: PackedByteArray, actor_suit: int = -1) -> void:
 ## What each one gives him -- $B4CD and the eight little routines after it --
 ## is his own counters and not the table's, so it is handed to whoever keeps
 ## them.  A harness that keeps none says so by leaving `status` empty.
-func _pick_up(n: int) -> void:
+func _pick_up(n: int, actor: int = -1) -> void:
 	var s: PackedByteArray = slots[n]
 	var what: int = s[F_TYPE]
-	if status != null:
+	# RULES-9 -- in PB3 the one who touched it is the one who gets it.
+	var given := false
+	if pick_hook.is_valid() and (what == 0x01 or what == 0x02):
+		given = bool(pick_hook.call(actor, s[F_LIFE]))
+	if given:
+		pass
+	elif status != null:
 		status.life = slots[0][F_LIFE]
 		# A foreign pickup must not resurrect an inactive native slot.
-		# Reward recipient/conversion remains PB3 GAP-01.
+		# In PB3 a guest's pickup was given out by `pick_hook` above.
 		if status.life != 0 or (s[F_LIFE] & 15) != 0:
 			status.take(s[F_LIFE])          # $B4CD
 		playing = status.mode             # $27: a pickup may begin a refill
