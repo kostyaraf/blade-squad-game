@@ -268,34 +268,10 @@
           "flags": 51
         },
         {
-          "along": 15,
-          "type": 60,
-          "across": 96,
-          "flags": 1
-        },
-        {
           "along": 21,
           "type": 60,
           "across": 160,
           "flags": 1
-        },
-        {
-          "along": 27,
-          "type": 19,
-          "across": 64,
-          "flags": 128
-        },
-        {
-          "along": 32,
-          "type": 60,
-          "across": 160,
-          "flags": 1
-        },
-        {
-          "along": 38,
-          "type": 19,
-          "across": 160,
-          "flags": 129
         }
       ]
     },
