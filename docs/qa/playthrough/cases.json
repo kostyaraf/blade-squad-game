@@ -263,7 +263,35 @@
     "file": "p0-nova-pb2b/replay.json",
     "checkpoints": [
       {
-        "tick": 13276,
+        "tick": 1353,
+        "all_alive": true
+      },
+      {
+        "tick": 2111,
+        "all_alive": true
+      },
+      {
+        "tick": 3107,
+        "all_alive": true
+      },
+      {
+        "tick": 3711,
+        "all_alive": true
+      },
+      {
+        "tick": 4378,
+        "all_alive": true
+      },
+      {
+        "tick": 10650,
+        "all_alive": true
+      },
+      {
+        "tick": 12154,
+        "all_alive": true
+      },
+      {
+        "tick": 13348,
         "all_alive": true
       }
     ]
@@ -293,10 +321,70 @@
     "file": "p0-sol-SPB2/replay.json"
   },
   {
-    "file": "p0-sol-SPB2-p05/replay.json"
+    "file": "p0-sol-SPB2-p05/replay.json",
+    "checkpoints": [
+      {
+        "tick": 923,
+        "all_alive": true
+      },
+      {
+        "tick": 1704,
+        "all_alive": true
+      },
+      {
+        "tick": 3056,
+        "all_alive": true
+      },
+      {
+        "tick": 4184,
+        "all_alive": true
+      },
+      {
+        "tick": 5736,
+        "all_alive": true
+      },
+      {
+        "tick": 11732,
+        "all_alive": true
+      },
+      {
+        "tick": 11733,
+        "all_alive": true
+      }
+    ]
   },
   {
-    "file": "p0-sol-SPB2-p06/replay.json"
+    "file": "p0-sol-SPB2-p06/replay.json",
+    "checkpoints": [
+      {
+        "tick": 923,
+        "all_alive": true
+      },
+      {
+        "tick": 1704,
+        "all_alive": true
+      },
+      {
+        "tick": 3056,
+        "all_alive": true
+      },
+      {
+        "tick": 4184,
+        "all_alive": true
+      },
+      {
+        "tick": 5736,
+        "all_alive": true
+      },
+      {
+        "tick": 11732,
+        "all_alive": true
+      },
+      {
+        "tick": 13824,
+        "all_alive": true
+      }
+    ]
   },
   {
     "file": "p0-sol-SPB2-clear/replay.json",
@@ -322,15 +410,15 @@
         "all_alive": true
       },
       {
-        "tick": 11708,
+        "tick": 11732,
         "all_alive": true
       },
       {
-        "tick": 13800,
+        "tick": 13824,
         "all_alive": true
       },
       {
-        "tick": 19312,
+        "tick": 19336,
         "all_alive": true
       }
     ]
@@ -528,15 +616,6 @@
     "file": "s16-s19-sol/replay.json"
   },
   {
-    "file": "p1.1-sol-SPB2/replay.json",
-    "checkpoints": [
-      {
-        "tick": 1761,
-        "all_alive": true
-      }
-    ]
-  },
-  {
     "file": "s4-nova/replay.json",
     "checkpoints": [
       {
@@ -570,15 +649,15 @@
         "all_alive": true
       },
       {
-        "tick": 3601,
+        "tick": 3657,
         "all_alive": true
       },
       {
-        "tick": 4416,
+        "tick": 4472,
         "all_alive": true
       },
       {
-        "tick": 5156,
+        "tick": 5212,
         "all_alive": true
       }
     ]
@@ -591,19 +670,15 @@
         "all_alive": true
       },
       {
-        "tick": 4533,
+        "tick": 4301,
         "all_alive": true
       },
       {
-        "tick": 6042,
+        "tick": 5810,
         "all_alive": true
       },
       {
-        "tick": 6942,
-        "all_alive": true
-      },
-      {
-        "tick": 6943,
+        "tick": 6647,
         "all_alive": true
       }
     ]
@@ -616,35 +691,35 @@
         "all_alive": true
       },
       {
-        "tick": 4533,
+        "tick": 4301,
         "all_alive": true
       },
       {
-        "tick": 6042,
+        "tick": 5810,
         "all_alive": true
       },
       {
-        "tick": 6942,
+        "tick": 6647,
         "all_alive": true
       },
       {
-        "tick": 7374,
+        "tick": 7430,
         "all_alive": true
       },
       {
-        "tick": 8201,
+        "tick": 8257,
         "all_alive": true
       },
       {
-        "tick": 10446,
+        "tick": 10558,
         "all_alive": true
       },
       {
-        "tick": 11261,
+        "tick": 11373,
         "all_alive": true
       },
       {
-        "tick": 11996,
+        "tick": 12108,
         "all_alive": true
       }
     ]

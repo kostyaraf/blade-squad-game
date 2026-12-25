@@ -6,9 +6,21 @@ var failures := 0
 func _initialize() -> void:
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(
 			"res://../docs/qa/playthrough/cases.json"))
+	# Optional filter: -- --only=<substring>[,<substring>] runs just those recordings.
+	var only: PackedStringArray = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=").split(",", false)
+	var ran := 0
 	for case in cases:
-		play(case)
-	print("%d of %d recorded playthroughs failed" % [failures, cases.size()])
+		var wanted := only.is_empty()
+		for sub in only:
+			if String(case.file).begins_with(sub + "/"):
+				wanted = true
+		if wanted:
+			ran += 1
+			play(case)
+	print("%d of %d recorded playthroughs failed" % [failures, ran])
 	quit(1 if failures else 0)
 
 func check(ok: bool, label: String) -> void:
