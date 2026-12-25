@@ -17,7 +17,7 @@ class_name Pb2AsSol
 ## |----------------------|---------------|----------------------------------|
 ## | class $80, a wall    | `$10`         | `>= $80`, solid                  |
 ## | terrain 4, water     | `$0D`         | `$9505` -> `_wet`                |
-## | terrain 3, mud       | `$0D`         | the nearest thing he has         |
+## | terrain 3, mud       | `$00`         | held by the pair: `Pb3Pair` M-2  |
 ## | terrain $87, belt    | `$16`         | `$963D` -> `vx + 8`              |
 ## | terrain $88, belt    | `$17`         | `$963D` -> `vx - 8`              |
 ## | anything else        | `$00`         | nothing                          |
@@ -111,7 +111,9 @@ func collision_at(px: int, py: int) -> int:
 			return BELT_LEFT
 	if src.class_byte(px, py) == 0x80:
 		return SOLID
-	if wet or terrain == 0x04 or terrain == 0x03:
+	# Mud is not water (M-2, QAI-14): the pair holds him in it by Power Blade
+	# 2's own rule ($B44E), so his own map only sees air there.
+	if wet or terrain == 0x04:
 		return WATER
 	return 0x00
 
@@ -153,6 +155,20 @@ func _line_says(py: int) -> int:
 			if sy - 4 >= live_line:
 				return 0x02
 	return -1
+
+
+## $ABA6 and $F42C -- Power Blade 2's terrain byte at a point, read the way
+## its own hero feels the level around him: the line across the area first
+## ($B34A), then the turned-about ceiling of kind four ($AC1D), then the map.
+## Hero line in, as `collision_at` takes it.  The pair asks this for mud.
+func terrain_feel(px: int, py: int) -> int:
+	if src == null or px < 0 or py < 0 or px >= width_tiles * 8:
+		return 0
+	var my := map_y(py)
+	var line := _line_says(my)
+	if line >= 0:
+		return line
+	return src.terrain_at(px, _asked_y(my))
 
 
 ## $2A -- the metatile his feet are inside.  Power Blade 2 has no panels, and

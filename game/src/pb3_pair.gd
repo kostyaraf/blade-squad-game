@@ -192,6 +192,13 @@ var live_session := false
 ## A Solbrain guest borrows the native ladder controller only while on a
 ## PB2 ladder. Speeds, mounting and dismounting come from $94A9/$A003.
 var climbers: Dictionary = {}
+## M-2 (QAI-14) -- a Solbrain hero whose feet were in Power Blade mud when the
+## picture ended, and the floor the mud lent him for it.  See `_mud_after`.
+var in_mud: Array[bool] = []
+var mud_box: Array = []
+## The Power Blade hero's own numbers ($B44E's sinking, its drowning line, the
+## screen lines his probes are held to), from game/data like every ROM value.
+static var _pb2_cfg: Dictionary = {}
 
 
 ## Break RefCounted cycles when the session leaves an area. The callbacks
@@ -259,6 +266,8 @@ func _init(from: int, st: int, ar: int, kinds: Array) -> void:
 		shoved.append(Vector2i.ZERO)
 		was_at.append(Vector2i.ZERO)
 		gone.append(false)
+		in_mud.append(false)
+		mud_box.append([])
 		if k == PB2:
 			var w := Pb2Objects.new(pb2v)
 			var p := Pb2Player.new(pb2v)
@@ -361,6 +370,7 @@ func place_at(i: int, w: Vector2i) -> void:
 	if who[i] == SOL:
 		var p: SolPlayer = sol[i]
 		p.place(w.x << 4, (_hero_y(w.y) - SolPlayer.FOOT_DY / 16) << 4)
+		in_mud[i] = false
 		# $948D -- under two and thirty the pad does not reach him at all
 		# ($94A5), and `place` puts the count back to nought.  He is meant to
 		# be already standing here, not to have just arrived.
@@ -763,7 +773,10 @@ func step(pads: Array) -> void:
 ## end of the stage is the foot of that lowest screen (SPB-07, p2.0).
 func _below_area(i: int) -> bool:
 	var feet: int = world_of(i).y
-	if feet >= solv.height_tiles * 8:
+	# M-2: mud that runs to the foot of a sideways area holds him below it,
+	# as it holds Nova ($F42C keeps her probes on the map); he ends on the
+	# drowning line or on $C7 (`_sol_off_foot`), the way she does.
+	if feet >= solv.height_tiles * 8 and not (in_mud[i] and not pb2v.vertical):
 		return true
 	if game == PB2 and pb2v.vertical:
 		return _flat(feet) >= pb2v.cam_limit_page * 240 + pb2v.cam_limit_low + 0xF0
@@ -908,9 +921,12 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 				sol[i].skip(int(pads[i]))
 			else:
 				var before := Vector2i(sol[i].x, sol[i].y)
+				if live_session and game == PB2:
+					_mud_floor(i)
 				sol[i].step(int(pads[i]))
 				if live_session and game == PB2:
 					_sweep_sol(sol[i], before, int(pads[i]))
+					_mud_after(i, before, int(pads[i]))
 			# Э5.8 -- and then his own weapons, because that is the order his
 			# own game keeps them in: he moves at $91B5, what he threw at
 			# $B168, and his own four at $9156.
@@ -1070,6 +1086,80 @@ func _supply_surfaces(i: int) -> void:
 			h.y += carry.y << 4
 
 
+static func _pb2_rules() -> Dictionary:
+	if _pb2_cfg.is_empty():
+		_pb2_cfg = Nes._load_json("%s/pb2/player.json" % Nes.DATA)
+	return _pb2_cfg
+
+
+## M-2 (QAI-14; принято по рекомендации, `docs/pb3-merge-design.md`) --
+## Power Blade 2 mud for the Solbrain hero, by Power Blade 2's own rule.
+## No cartridge has this pair: his body and his jump stay his own, and only
+## what the mud does to a hero is Nova's ($B3D2 -> $B44E, `Pb2Player._mud`):
+##
+## * the two points under his feet (his floor line, six to the left and five
+##   to the right, `$B520`) are asked for terrain 3;
+## * a quarter of every movement ($B16D) while his feet were in it when the
+##   move began -- Nova feels the ground ($8E1D) before she moves ($8E2C);
+## * it holds him up wherever it swallowed him to ($AE38) and swallows him
+##   `sink`/256 of a pixel every picture ($B1AA, not slowed itself), unless
+##   the other foot is on a belt;
+## * his last line ($C7 is `_sol_off_foot`) on `drown_y` is the end of him.
+##
+## The hold is a floor lent to his own probes for one picture, laid under his
+## feet before his step -- so he stands, crouches and jumps out of it by his
+## own code, as he would off any floor.
+func _mud_floor(i: int) -> void:
+	var h: SolPlayer = sol[i]
+	if not mud_box[i].is_empty():
+		h.bridge_solids.erase(mud_box[i])
+		mud_box[i] = []
+	if not in_mud[i] or (h.state == SolPlayer.ST_AIR and h.rise < 0):
+		return
+	var top: int = h.y + SolPlayer.FOOT_DY
+	mud_box[i] = [h.x - 0x100, h.x + 0x100, top, top + 0xFFF]
+	h.bridge_solids.append(mud_box[i])
+
+
+func _mud_after(i: int, before: Vector2i, pad: int) -> void:
+	var h: SolPlayer = sol[i]
+	var was: bool = in_mud[i]
+	in_mud[i] = false
+	if h.state >= 0x0C or climbers.has(i):
+		return
+	if was:
+		# $B16D: halved, and halved again for mud.
+		var d := Vector2i(_signed16(h.x - before.x), _signed16(h.y - before.y))
+		h.x = (before.x + ((d.x >> 1) >> 1)) & 0xFFFF
+		h.y = (before.y + ((d.y >> 1) >> 1)) & 0xFFFF
+	var cfg := _pb2_rules()
+	var fy: int = ((h.y + SolPlayer.FOOT_DY) & 0xFFFF) >> 4
+	if not pb2v.vertical:
+		# $F42C: his own probes never ask below the last line of the screen.
+		fy = mini(fy, int(cfg["view_bottom"]) - 1 - int(cfg["view_top"]))
+	var px: int = (h.x & 0xFFFF) >> 4
+	var at := solv as Pb2AsSol
+	var right: int = at.terrain_feel(px + 5, fy)
+	var left: int = at.terrain_feel(px - 6, fy)
+	# $B3D2: the right foot is asked first, and a belt there wins.
+	var other := -1
+	if right == 0x03:
+		other = left
+	elif left == 0x03 and right != 0x87 and right != 0x88:
+		other = right
+	if other < 0:
+		return
+	in_mud[i] = true
+	if other >= 0x80:
+		return
+	h.y = (h.y + (int(cfg["sink"]) >> 4)) & 0xFFFF
+	if h.state == SolPlayer.ST_AIR and h.rise >= 0:
+		h._settle(pad)
+		h.vy = 0
+	if screen_of(i).y - 1 >= int(cfg["drown_y"]):
+		gone[i] = true
+
+
 ## PB3 traversal bridge: $94A9 ladders and $9036 slides use the native
 ## level's probes and ROM speeds, while Solbrain keeps his own art/weapons.
 func _sol_traversal(i: int, pad: int) -> bool:
@@ -1092,6 +1182,9 @@ func _sol_traversal(i: int, pad: int) -> bool:
 		q.face_left = h.face_left
 		if host_pb2 != null:
 			q.solids = _platform_boxes()
+		# $8FC5: there is no sliding in mud, for him as for Nova (M-2).
+		if (pad & Pad.DOWN) != 0 and (hit & Pad.A) != 0 and in_mud[i]:
+			return false
 		if (pad & Pad.DOWN) != 0 and (hit & Pad.A) != 0 and h.state in [SolPlayer.ST_GROUND, SolPlayer.ST_CROUCH, SolPlayer.ST_LAND]:
 			# Solbrain's feet are on the surface; Nova stands one pixel above.
 			q.y -= 256
