@@ -1,0 +1,305 @@
+{
+  "name": "ROOFTOP CLIMB",
+  "name_ru": "Подъём на крышу",
+  "segments": [
+    {
+      "game": "pb2",
+      "donor": {
+        "stage": 1,
+        "area": 0
+      },
+      "legend": {
+        "1": 1,
+        "a": 2,
+        "b": 3,
+        "c": 4,
+        "d": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "A": 10,
+        "B": 11,
+        "C": 12,
+        "D": 13,
+        "E": 14,
+        "F": 15,
+        "G": 16,
+        "H": 17,
+        "I": 18,
+        "f": [
+          19,
+          20
+        ],
+        "x": 27,
+        "y": 28,
+        "_": 26,
+        "r": 33,
+        "s": 34,
+        "t": 35,
+        "l": 30,
+        "m": 31,
+        "n": 32
+      },
+      "screens": [
+        {
+          "copy": 0
+        },
+        {
+          "rows": [
+            "11111111",
+            "89ABC89A",
+            "DDDDDDDD",
+            "DDDDDDDD",
+            "ffxffyff"
+          ]
+        },
+        {
+          "rows": [
+            "11111111",
+            "9ABC89AB",
+            "DDDDDDDD",
+            "DDDDDDDD",
+            "ff_ff_ff"
+          ]
+        },
+        {
+          "rows": [
+            "11111111",
+            "ABC89ABC",
+            "DDDDDDDD",
+            "DDDDDDDD",
+            "frst_lmf"
+          ]
+        },
+        {
+          "rows": [
+            "11111111",
+            "EFGHIEFG",
+            "DDDDDDDD",
+            "DfDffDfD",
+            "ffffffff"
+          ]
+        },
+        {
+          "copy": 5
+        }
+      ],
+      "spawns": [
+        {
+          "along": 20,
+          "type": 44,
+          "across": 144,
+          "flags": 0
+        },
+        {
+          "along": 24,
+          "type": 34,
+          "across": 160,
+          "flags": 64
+        },
+        {
+          "along": 29,
+          "type": 23,
+          "across": 160,
+          "flags": 0
+        },
+        {
+          "along": 36,
+          "type": 44,
+          "across": 144,
+          "flags": 0
+        },
+        {
+          "along": 40,
+          "type": 34,
+          "across": 160,
+          "flags": 64
+        },
+        {
+          "along": 42,
+          "type": 2,
+          "across": 96,
+          "flags": 3
+        },
+        {
+          "along": 45,
+          "type": 44,
+          "across": 144,
+          "flags": 0
+        },
+        {
+          "along": 52,
+          "type": 34,
+          "across": 160,
+          "flags": 64
+        },
+        {
+          "along": 60,
+          "type": 23,
+          "across": 160,
+          "flags": 0
+        },
+        {
+          "along": 68,
+          "type": 44,
+          "across": 144,
+          "flags": 0
+        },
+        {
+          "along": 72,
+          "type": 34,
+          "across": 160,
+          "flags": 64
+        },
+        {
+          "along": 76,
+          "type": 23,
+          "across": 160,
+          "flags": 0
+        },
+        {
+          "along": 89,
+          "type": 44,
+          "across": 144,
+          "flags": 0
+        },
+        {
+          "along": 95,
+          "type": 4,
+          "across": 128,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "game": "pb2",
+      "donor": {
+        "stage": 2,
+        "area": 0
+      },
+      "legend": {
+        "W": 1,
+        ".": 7,
+        "P": 16,
+        "T": 15,
+        "L": 33,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "8": 8,
+        "9": 9,
+        "0": 10,
+        "E": 14,
+        "Z": 28
+      },
+      "screens": [
+        {
+          "rows": [
+            "W2333334",
+            "56.....8",
+            "9...PPT4",
+            "W.....L0",
+            "WTPPPPPE",
+            "WL.....W",
+            "WL.....W",
+            "WL.....Z"
+          ]
+        },
+        {
+          "rows": [
+            "WPPPPPTW",
+            "W.....LW",
+            "W.....LW",
+            "WTPPPPPW",
+            "WL.....W",
+            "WL.....W",
+            "WPPPPPTW",
+            "W.....LW"
+          ]
+        },
+        {
+          "rows": [
+            "W.....LW",
+            "WTPPPPPW",
+            "WL.....W",
+            "WL.....W",
+            "WWWWWWWW",
+            "WWWWWWWW",
+            "WWWWWWWW",
+            "WWWWWWWW"
+          ]
+        },
+        {
+          "copy": 26
+        }
+      ],
+      "spawns": [
+        {
+          "along": 3,
+          "type": 4,
+          "across": 240,
+          "flags": 0
+        },
+        {
+          "along": 4,
+          "type": 19,
+          "across": 160,
+          "flags": 129
+        },
+        {
+          "along": 10,
+          "type": 60,
+          "across": 160,
+          "flags": 1
+        },
+        {
+          "along": 13,
+          "type": 2,
+          "across": 200,
+          "flags": 51
+        },
+        {
+          "along": 15,
+          "type": 60,
+          "across": 96,
+          "flags": 1
+        },
+        {
+          "along": 21,
+          "type": 60,
+          "across": 160,
+          "flags": 1
+        },
+        {
+          "along": 27,
+          "type": 19,
+          "across": 64,
+          "flags": 128
+        },
+        {
+          "along": 32,
+          "type": 60,
+          "across": 160,
+          "flags": 1
+        },
+        {
+          "along": 38,
+          "type": 19,
+          "across": 160,
+          "flags": 129
+        }
+      ]
+    },
+    {
+      "game": "sol",
+      "stage": 10
+    },
+    {
+      "game": "sol",
+      "stage": 14
+    }
+  ]
+}

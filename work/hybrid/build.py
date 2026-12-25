@@ -43,6 +43,10 @@ SUPPORT = set('#><')
 # carries the hero like a floor, so climbing is a chain of one-cell steps.
 SUPPORT_V = SUPPORT | set('H')
 OPEN = set('.=H')
+# Spikes level with the head do not hurt a walking hero: the donor p1.0 is
+# walked under its hanging spikes (checked live, H3); only a jump into them
+# kills, and the check does not model jump arcs anyway.
+HEAD = OPEN | set('^')
 
 
 def build_pb2(seg, name):
@@ -90,7 +94,7 @@ def stands(g, x, y):
     if not (0 <= x < g['w'] and 1 <= y < g['h'] - 1):
         return False
     sup = SUPPORT_V if g['vertical'] else SUPPORT
-    return c[y][x] in OPEN and c[y - 1][x] in OPEN and c[y + 1][x] in sup
+    return c[y][x] in OPEN and c[y - 1][x] in HEAD and c[y + 1][x] in sup
 
 
 def reach(g, start, goal_x, goal_y=None):
