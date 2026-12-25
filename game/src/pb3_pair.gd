@@ -731,9 +731,16 @@ func step(pads: Array) -> void:
 		if live_session and game == PB2 and who[i] == SOL:
 			var p: SolPlayer = sol[i]
 			var feet: int = (p.y >> 4) + 16
+			# $B316/$B520 -- the Power Blade hero is killed by what hurts at
+			# his knees, waist and head (-4, -14, -30 from his last line,
+			# which is one above the floor); the two points under his feet
+			# (+1) only feel belts and mud.  `feet` here is the floor line,
+			# so the same points are one higher.  Asking the floor line
+			# itself killed him standing beside a spike pit he overhung
+			# (QAI-13, p2.3).
 			for dx in [-6, 5]:
-				for dy in [0, -4, -14, -30]:
-					if p.bridge_compact and dy < -14:
+				for dy in [-5, -15, -31]:
+					if p.bridge_compact and dy < -15:
 						continue
 					if (solv as Pb2AsSol).hurts_at((p.x >> 4) + dx, feet + dy):
 						gone[i] = true
