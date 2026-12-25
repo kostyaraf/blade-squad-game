@@ -109,6 +109,12 @@ func _initialize() -> void:
 						var r2: PackedByteArray = s.two.host_pb2.slots[n]
 						if r2[0] != 0 and cfg.kill_types.has(int(r2[0])): sc -= r2[Pb2Objects.F_LIFE] * float(cfg.get("kill_w", 300))
 				var key := "%d,%d,%d,%d,%d" % [w.x >> 3, w.y >> 3, h.state, h.suit, wp]
+				if cfg.has("phase_key"):
+					# moving lava / rafts: the same spot at another phase is another state
+					key += ",%d" % (s.two.host_pb2.water >> int(cfg.phase_key))
+					for n in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
+						var r3: PackedByteArray = s.two.host_pb2.slots[n]
+						if r3[0] == 0x0A: key += ",%d,%d" % [r3[Pb2Objects.F_X] >> 4, r3[Pb2Objects.F_Y] >> 4]
 				if seen.has(key) and seen[key] >= sc: continue
 				seen[key] = sc
 				cand.append({"snap": null, "wp": wp, "hp": h.suit, "score": sc, "par": bi, "mac": mi, "key": key, "pos": w})
