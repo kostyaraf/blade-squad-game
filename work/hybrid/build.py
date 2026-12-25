@@ -39,6 +39,9 @@ OUT = os.path.join(LG.DATA, 'pb3', 'hybrid')
 # PB3 gives Solbrain the same 64-px step on Power Blade maps (GAP-10).
 REACH = {'up': 3, 'across': 3}
 SUPPORT = set('#><')
+# In a vertical area a ladder is climbed a cell at a time: a ladder cell
+# carries the hero like a floor, so climbing is a chain of one-cell steps.
+SUPPORT_V = SUPPORT | set('H')
 OPEN = set('.=H')
 
 
@@ -68,7 +71,12 @@ def build_pb2(seg, name):
     assert len(ids) % 2 == len(donor['screens']) % 2, 'door screen parity'
     a = out['areas'][ar]
     a['screens'] = ids
-    a['cam_last'] = len(ids) - 1
+    if int(a['vertical']):
+        # the camera limit and the walk-on spot ($F04C) come with the donor;
+        # they only hold for the donor's own number of screens
+        assert len(ids) == len(donor['screens']), 'vertical: keep the donor screen count'
+    else:
+        a['cam_last'] = len(ids) - 1
     a['spawns'] = sorted(seg['spawns'], key=lambda s: s['along'])
     path = os.path.join(OUT, name)
     with open(path, 'w') as f:
@@ -81,16 +89,18 @@ def stands(g, x, y):
     c = g['cells']
     if not (0 <= x < g['w'] and 1 <= y < g['h'] - 1):
         return False
-    return c[y][x] in OPEN and c[y - 1][x] in OPEN and c[y + 1][x] in SUPPORT
+    sup = SUPPORT_V if g['vertical'] else SUPPORT
+    return c[y][x] in OPEN and c[y - 1][x] in OPEN and c[y + 1][x] in sup
 
 
-def reach(g, start, goal_x):
-    """Breadth-first over standing cells; True if column goal_x is reached."""
+def reach(g, start, goal_x, goal_y=None):
+    """Breadth-first over standing cells; True if column goal_x is reached
+    (and, in a vertical area, row goal_y as well)."""
     seen = {start}
     todo = [start]
     while todo:
         x, y = todo.pop()
-        if abs(x - goal_x) <= 3:
+        if abs(x - goal_x) <= 3 and (goal_y is None or abs(y - goal_y) <= 3):
             return True, len(seen)
         nxt = []
         # a jump: up to `up` cells higher, `across` cells away; falling
@@ -109,17 +119,29 @@ def reach(g, start, goal_x):
 
 
 def check_pb2(data, seg):
-    g = LG.pb2_area(seg['stage'], seg['area'], data)
+    g = LG.pb2_area(seg['stage'], seg['area'], data, shown=True)
     a = data['areas'][seg['area']]
-    sx = (int(a['cam_screen']) * 256 + int(a['start']['x'])) // 16
-    sy = (int(a['start']['y']) - 16) // 16
-    door = [s for s in a['spawns'] if s['type'] == 4][0]['along']
-    ok, n = reach(g, (sx, sy), door)
+    door_obj = [s for s in a['spawns'] if s['type'] == 4][0]
+    if g['vertical']:
+        # The walk-on spot is screen-relative to where the view opens
+        # ($F04C, pb2_vertical_areas.md section 7); screens are 240 px apart.
+        sx = int(a['start']['x']) // 16
+        top = int(a['cam_screen']) * 240 + int(a['cam_sub'])
+        sy = (top + int(a['start']['y']) - 16) // 16
+        # land on the first floor at or just below the spot
+        sy = next((y for y in range(sy - 1, sy + 4) if stands(g, sx, y)), sy)
+        door, door_y = int(door_obj['across']) // 16, int(door_obj['along'])
+    else:
+        sx = (int(a['cam_screen']) * 256 + int(a['start']['x'])) // 16
+        sy = (int(a['start']['y']) - 16) // 16
+        door, door_y = door_obj['along'], None
+    ok, n = reach(g, (sx, sy), door, door_y)
     print('\n'.join(g['cells']))
-    pits = sum(1 for x in range(g['w'])
-               if all(g['cells'][y][x] not in SUPPORT for y in range(g['h'] - 3, g['h'])))
-    print('start (%d,%d) door x=%d reachable=%s standing cells=%d pits=%d screens=%d enemies=%d'
-          % (sx, sy, door, ok, n, pits, len(a['screens']),
+    pits = 0 if g['vertical'] else sum(
+        1 for x in range(g['w'])
+        if all(g['cells'][y][x] not in SUPPORT for y in range(g['h'] - 3, g['h'])))
+    print('start (%d,%d) door x=%d%s reachable=%s standing cells=%d pits=%d screens=%d enemies=%d'
+          % (sx, sy, door, '' if door_y is None else ' y=%d' % door_y, ok, n, pits, len(a['screens']),
              sum(1 for s in a['spawns'] if s['type'] > 6)))
     return ok
 
