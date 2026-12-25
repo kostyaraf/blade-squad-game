@@ -199,6 +199,12 @@ var mud_box: Array = []
 ## The Power Blade hero's own numbers ($B44E's sinking, its drowning line, the
 ## screen lines his probes are held to), from game/data like every ROM value.
 static var _pb2_cfg: Dictionary = {}
+## RULES-6 / M-3 -- which Solbrain hero stands in the area's own row while no
+## Power Blade hero does (`_pb2_living_target`), and what was written there
+## for him: his fall, his speed across and the fraction of his place, in
+## Power Blade units.  See `_sol_take_row`.
+var row_for := -1
+var row_told := PackedInt32Array()
 
 
 ## Break RefCounted cycles when the session leaves an area. The callbacks
@@ -921,10 +927,14 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 				sol[i].skip(int(pads[i]))
 			else:
 				var before := Vector2i(sol[i].x, sol[i].y)
+				var carried := Vector2i.ZERO
 				if live_session and game == PB2:
+					carried = _sol_take_row(i)
 					_mud_floor(i)
 				sol[i].step(int(pads[i]))
 				if live_session and game == PB2:
+					sol[i].x = (sol[i].x + carried.x) & 0xFFFF
+					sol[i].y = (sol[i].y + carried.y) & 0xFFFF
 					_sweep_sol(sol[i], before, int(pads[i]))
 					_mud_after(i, before, int(pads[i]))
 			# Э5.8 -- and then his own weapons, because that is the order his
@@ -1392,7 +1402,74 @@ func _pb2_living_target() -> void:
 		# Health stays zero: contact and pickups use the actual guest mirror.
 		row[Pb2Objects.F_LIFE] = 0
 		host_pb2.guest_drawn = true
+		if live_session and who[i] == SOL:
+			_sol_into_row(i, row)
 		return
+
+
+## RULES-6 / M-3 (принято по рекомендации, `docs/pb3-merge-design.md`) --
+## the things of a Power Blade area that take hold of the hero (the storm
+## grab $A50B, the hand $B198, the fifth boss $BCF2) do it by writing into
+## his row before he steps ($CF1C before $CF20): his fall `$0534:$054A`, his
+## speed across `$0560:$0576`, the fraction of his place `$051E`, and two
+## moves for the frame, `$05CE:$05E4` across and `$0610:$05FA` down (QAI-12).
+## They ask the row which routine he runs (`$058C`, eight is "in the air")
+## and his state byte for his box ($0416, bit nought in the air).
+##
+## A Solbrain hero standing in for the area's own one gets the same row,
+## written here in Power Blade units out of his own numbers -- sixteenths of
+## a pixel a tick become two hundred and fifty sixths a frame -- and read
+## back by `_sol_take_row` before his next step, the way `Pb2Player._take_row`
+## reads it for Nova.  The moves are wiped after they are read, as $8E32
+## wipes them.
+func _sol_into_row(i: int, row: PackedByteArray) -> void:
+	var h: SolPlayer = sol[i]
+	var air: bool = h.state == SolPlayer.ST_AIR
+	row[Pb2Objects.F_STATE] = Pb2Player.SUB_AIR if air else Pb2Player.SUB_GROUND
+	row[Pb2Objects.F_MARK] = 0x01 if air else 0x00
+	var vy: int = ((h.rise << 4) & 0xFFFF) if air else 0
+	var vx: int = (h.speed << 4) & 0xFFFF
+	row[Pb2Objects.F_VY] = vy >> 8
+	row[Pb2Objects.F_VYFR] = vy & 0xFF
+	row[Pb2Objects.F_VX] = vx >> 8
+	row[Pb2Objects.F_VXFR] = vx & 0xFF
+	row[Pb2Objects.F_XFR] = (h.x & 0x0F) << 4
+	for f in [Pb2Objects.F_SELF, Pb2Objects.F_COUNT, Pb2Objects.F_KEEP,
+			Pb2Objects.F_KEEP2]:
+		row[f] = 0
+	row_for = i
+	row_told = PackedInt32Array([vy, vx, row[Pb2Objects.F_XFR]])
+
+
+## And back: whatever a thing wrote over what `_sol_into_row` left is his to
+## keep, said in his own units.  A fall written over his makes him airborne
+## with it (his own gravity then works on it, as Nova's works on hers) and
+## spends the pushes left in his jump; a speed across written over his is his
+## speed; the two moves are handed back, to be added to his own step's move.
+func _sol_take_row(i: int) -> Vector2i:
+	if row_for != i or host >= 0 or host_pb2 == null or row_told.size() != 3:
+		return Vector2i.ZERO
+	row_for = -1
+	var h: SolPlayer = sol[i]
+	if h.state >= 0x0C or climbers.has(i):
+		return Vector2i.ZERO
+	var s: PackedByteArray = host_pb2.slots[0]
+	var moved := Vector2i(
+			Pb2Player._word(s[Pb2Objects.F_COUNT], s[Pb2Objects.F_SELF]) >> 4,
+			Pb2Player._word(s[Pb2Objects.F_KEEP2], s[Pb2Objects.F_KEEP]) >> 4)
+	if ((s[Pb2Objects.F_VY] << 8) | s[Pb2Objects.F_VYFR]) != row_told[0]:
+		var vy: int = Pb2Player._word(s[Pb2Objects.F_VY], s[Pb2Objects.F_VYFR])
+		if vy < 0 or h.state == SolPlayer.ST_AIR:
+			h.state = SolPlayer.ST_AIR
+			h.rise = vy >> 4
+			h.hold = h.hold_max
+			h.jump_flags = SolPlayer.JUMP_USED
+	if ((s[Pb2Objects.F_VX] << 8) | s[Pb2Objects.F_VXFR]) != row_told[1]:
+		h.speed = clampi(Pb2Player._word(s[Pb2Objects.F_VX],
+				s[Pb2Objects.F_VXFR]) >> 4, -0x80, 0x7F)
+	if s[Pb2Objects.F_XFR] != row_told[2]:
+		h.x = (h.x & ~0x0F) | (s[Pb2Objects.F_XFR] >> 4)
+	return moved
 
 
 ## Э5.4 -- what the level took off a guest this picture, said back in his own
