@@ -77,12 +77,18 @@
             "11111111",
             "EFGHIEFG",
             "DDDDDDDD",
-            "DfDffDfD",
+            "DDDDDDDD",
             "ffffffff"
           ]
         },
         {
-          "copy": 5
+          "rows": [
+            "11111111",
+            "babacdcb",
+            "76789ABC",
+            "DDDDDDDI",
+            "ffffffff"
+          ]
         }
       ],
       "spawns": [

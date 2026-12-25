@@ -783,19 +783,19 @@
     "file": "h3-nova/replay.json",
     "checkpoints": [
       {
-        "tick": 1716,
+        "tick": 1076,
         "all_alive": true
       },
       {
-        "tick": 3401,
+        "tick": 2761,
         "all_alive": true
       },
       {
-        "tick": 7318,
+        "tick": 6678,
         "all_alive": true
       },
       {
-        "tick": 9736,
+        "tick": 9096,
         "all_alive": true
       }
     ]
