@@ -6,6 +6,7 @@ func _go(pads: Array) -> Array:
 	var session := Pb3Session.new([1])
 	session.at = 15
 	session.enter()
+	session.lives = 0  # RULES-13: no spare life, so the death ends the run
 	var ev := "playing"
 	for m in [[1, 16], [1, 4], [1, 16]] + pads:
 		for _n in range(m[0]):

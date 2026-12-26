@@ -15,6 +15,7 @@ func _go(entry: int, pads: Array) -> Dictionary:
 	var session := Pb3Session.new([1])
 	session.at = entry
 	session.enter()
+	session.lives = 0  # RULES-13: no spare life, so the death ends the run
 	var lowest := -9999
 	for m in pads:
 		for _n in range(m[0]):
