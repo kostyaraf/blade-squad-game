@@ -1274,6 +1274,8 @@ func _buy_try(held: int) -> int:
 			| ((pool.w_x[0x0C] + 1) & 0xFF)
 	SolSound.want_noise = 0x11              # $9E40 -- $F1
 	_panel_used()                           # $9E44
+	if panel_bought.is_valid():
+		panel_bought.call(SolPanels.TRY)    # RULES-13 -- a life of the pair
 	return held
 
 

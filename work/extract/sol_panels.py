@@ -55,6 +55,10 @@ HOLD_TIMER = 0x20
 HOLD_PAD = 0x04
 ## $9E8D -- what is hatched where a panel was used up.
 SPAWN = 0x2D
+## $F8B9 -- LDA #n / STA $071C: the tries a new game starts with besides the
+## one being played (Power Blade 2 starts $9F at the same two).  PB3's pair
+## shares this many (RULES-13, docs/pb3-merge-design.md 4.6).
+TRIES_AT = 0xF8B9
 
 
 def main():
@@ -66,6 +70,13 @@ def main():
         return list(win[a - BASE:a - BASE + n])
 
     rows = at(TILES, STAGES * 4)
+    # The fixed bank is the last eight kilobytes of the program, at $E000.
+    with open(ROM_SOL, 'rb') as f:
+        whole = f.read()
+    prg_all = whole[16:16 + whole[4] * 0x4000]
+    fixed = prg_all[-0x2000:]
+    op = list(fixed[TRIES_AT - 0xE000:TRIES_AT - 0xE000 + 5])
+    assert op[0] == 0xA9 and op[2:5] == [0x8D, 0x1C, 0x07], op
     data = {
         'tiles': [rows[i * 4:i * 4 + 4] for i in range(STAGES)],
         'gift': at(GIFT, STAGES),
@@ -77,6 +88,7 @@ def main():
         'hold_timer': HOLD_TIMER,
         'hold_pad': HOLD_PAD,
         'spawn': SPAWN,
+        'tries': op[1],
     }
     d = outdir('sol')
     size = write_json(os.path.join(d, 'panels.json'), data)
