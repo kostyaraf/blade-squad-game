@@ -153,6 +153,8 @@ func show_bar(gear: Pb3Gear, pair: Pb3Pair = null) -> void:
 		if gear.who[i] == SOL:
 			say += (" GUN %d" % gear.gun[i]) if gear.gun[i] != 0 \
 					else " GUN OFF"
+			if gear.charge[i] > 0:
+				say += " SUPER"         # RULES-16 -- a banked burst
 		else:
 			var s: Pb2Status = gear.st[i] as Pb2Status
 			say += " SUIT %d" % s.suit

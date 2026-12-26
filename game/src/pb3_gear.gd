@@ -107,9 +107,20 @@ var wave: Array[int] = []
 ## and back on.  On his own game's level all of this stays the cartridge's:
 ## the satellite keeps its sixteen of life and a spent one is gone.
 const PACE_GUN := 1                     # the suit whose pace a held gun wears
+const PACE_BURST := 4                   # and the one a burning burst wears
 ## The gun B brings back, and the remainder of his gun's pace ($85:$86 of it).
 var kept: Array[int] = []
 var gun_wear: Array[int] = []
+## RULES-16 (W-3, принято по рекомендации 2026-12-26; GAP-101) -- the doubled
+## weapon kept for later.  The same combination a second time ($92CD) banks
+## one charge instead of bursting at once, never more than `CHARGE_CAP`; A in
+## his open menu fires it.  `fire` says he fired it this picture (the session
+## starts the burst); `burning` is told back by the session while the burst
+## and the safety after it last, and the gun wears at suit 4's pace then.
+const CHARGE_CAP := 1
+var charge: Array[int] = []
+var fire: Array[bool] = []
+var burning: Array[bool] = []
 
 ## Result for the whole session, including the last frame of a refill/change.
 var playing := true
@@ -131,6 +142,9 @@ func _init(kinds: Array, energy_: int = 16, tanks_: int = 0) -> void:
 		wave.append(0)
 		gun.append(1 if k == SOL else 0)
 		kept.append(1 if k == SOL else 0)
+		charge.append(0)
+		fire.append(false)
+		burning.append(false)
 		var s := Pb2Status.new()
 		gun_wear.append(int(s.cfg["drain_reload"]))
 		# $56 -- every suit at once, which is the whole of Э5.5 on this side.
@@ -204,7 +218,7 @@ func _regrow(i: int, alive: bool) -> void:
 
 
 ## Whether this player is a Solbrain on a level of the other game, where
-## RULES-15 holds.  Outside a level (`level_game` below nought)
+## RULES-15 and RULES-16 hold.  Outside a level (`level_game` below nought)
 ## nothing is foreign.
 func foreign(i: int) -> bool:
 	return who[i] == SOL and level_game >= 0 and level_game != SOL
@@ -212,13 +226,15 @@ func foreign(i: int) -> bool:
 
 ## RULES-15 -- one picture of a held gun wearing its owner's bar, the way
 ## $CDB8 wears a suit: the pace is taken off the remainder, and when that runs
-## under it is wound up again and a cell goes.
+## under it is wound up again and a cell goes.  A burning burst (RULES-16)
+## wears at suit 4's pace instead.
 func _wear_gun(i: int, alive: bool) -> void:
 	if not foreign(i) or gun[i] == 0 or not alive:
 		return
 	var s: Pb2Status = st[i]
 	if s.energy != 0:
-		var v: int = gun_wear[i] - int(s.cfg["drain"][PACE_GUN - 1])
+		var suit: int = PACE_BURST if burning[i] else PACE_GUN
+		var v: int = gun_wear[i] - int(s.cfg["drain"][suit - 1])
 		if v >= 0:
 			gun_wear[i] = v
 			return
@@ -249,11 +265,20 @@ func _dry(i: int) -> void:
 ## shuts it, UP and DOWN walk the ring, and the ring is the eight.  RULES-15:
 ## B switches the gun off and back on (the ring itself is unchanged, so a
 ## turn of it from off brings back the gun he had and walks on from there).
+## RULES-16: A fires a banked burst, if he holds a gun and a cell, and shuts
+## the menu.
 func _gun_menu(i: int, hit: int, s: Pb2Status) -> void:
+	fire[i] = false
 	if (hit & START) != 0:
 		open[i] = not open[i]
 		return
 	if not open[i]:
+		return
+	if (hit & Pad.A) != 0:
+		if charge[i] > 0 and gun[i] != 0 and s.energy != 0 and foreign(i):
+			charge[i] -= 1
+			fire[i] = true
+			open[i] = false
 		return
 	if (hit & Pad.B) != 0:
 		if gun[i] != 0:
@@ -267,6 +292,12 @@ func _gun_menu(i: int, hit: int, s: Pb2Status) -> void:
 		gun[i] = 1 if g >= GUNS else g + 1
 	elif (hit & DOWN) != 0:
 		gun[i] = GUNS if g <= 1 else g - 1
+
+
+## RULES-16 -- the same combination a second time, banked rather than burst.
+func bank(i: int) -> void:
+	if who[i] == SOL:
+		charge[i] = mini(charge[i] + 1, CHARGE_CAP)
 
 
 ## $9347 -- something reached his satellite and took `n` off its sixteen.  The

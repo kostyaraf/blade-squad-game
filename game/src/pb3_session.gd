@@ -7,6 +7,9 @@ var tick := 0
 var previous: Array[int] = [0, 0]
 var message := ""
 var armed: Array[int] = []
+## RULES-16 -- a fired burst is burning for this player: from A in his menu
+## until he is out of the burst ($97D4) and the safety after it has run out.
+var burst_live: Array[bool] = []
 
 
 func _init(heroes: Array) -> void:
@@ -46,8 +49,10 @@ func prepare() -> void:
 					var h: SolPlayer = two.sol[i]
 					h.y = (level.hero_y((h.y + SolPlayer.FOOT_DY) >> 4) << 4) + (h.y & 15) - SolPlayer.FOOT_DY
 	armed.clear()
+	burst_live.clear()
 	for _hero in kinds:
 		armed.append(-1)
+		burst_live.append(false)
 	for i in range(two.who.size()):
 		if two.who[i] == Pb3Pair.PB2:
 			# $D05D: live heroes start with health and an active sprite slot.
@@ -63,6 +68,10 @@ func prepare() -> void:
 					two.guest_sol[i].suit = 0x10
 		elif i != two.host:
 			two.sol[i].pool = two.guest_pool[i]
+			# RULES-16 -- on a Power Blade level $92CD banks the doubled
+			# weapon for his menu instead of bursting at once.
+			if two.guest_pool[i] != null:
+				two.guest_pool[i].bank_burst = gear.foreign(i)
 	if two.game == Pb3Pair.PB2 and two.host >= 0:
 		# The host menu, pickups and native turn share one status, not two clocks.
 		var status: Pb2Status = gear.st[two.host]
@@ -109,12 +118,17 @@ func advance(frame: int, words: Array) -> String:
 	if two.turn_pb2 != null:
 		two.turn_pb2.external_play = gear.playing
 	var play_words: Array = []
-	for word in words:
-		play_words.append(int(word) & ~(Pad.START | Pad.SELECT))
+	for i in range(words.size()):
+		var word: int = int(words[i]) & ~(Pad.START | Pad.SELECT)
+		if gear.fire[i]:
+			word &= ~Pad.A              # RULES-16 -- the A was the menu's
+			_fire_burst(i)
+		play_words.append(word)
 	var owner: Pb2Status = _bar_of_level()
 	var was_energy: int = two.host_status.energy if owner != null else 0
 	var was_tanks: int = two.host_status.tanks if owner != null else 0
 	two.step(play_words)
+	_gun_after()
 	if owner != null:
 		# With nobody of Power Blade hosting, the level's status stands for
 		# the first player's bar (`_sync_gear`).  RULES-9: capsules now go
@@ -125,6 +139,55 @@ func advance(frame: int, words: Array) -> String:
 				- was_energy, 0, int(owner.cfg["cap_energy"]))
 		owner.tanks += two.host_status.tanks - was_tanks
 	return resolve()
+
+
+## RULES-16 (W-3) -- the banked burst fired from his menu: what $92CD does
+## when a combination doubles the gun he holds ($92F7..$9307: the satellite's
+## sixteen back, the noise, state $0D and $05AB at $7F), done now.  Only a
+## Solbrain on his feet, in the air or ducking, not hurt, holding a satellite
+## and not waiting for one; otherwise the charge goes back and nothing burns.
+func _fire_burst(i: int) -> void:
+	var h: SolPlayer = two.sol[i]
+	var pool: SolObjects = two.guest_pool[i] if i < two.guest_pool.size() \
+			else null
+	if pool == null or two.gone[i] or h.state > SolPlayer.ST_CROUCH \
+			or h.hurt != 0 or pool.born_wait != 0 \
+			or pool.id[SolObjects.SAT] == 0 \
+			or (pool.id[SolObjects.SAT] & 0x80) != 0:
+		gear.bank(i)
+		return
+	pool.life[SolObjects.SAT] = 0x10                    # $92F7
+	SolSound.want_noise = 0x1D                          # $92FC -- $F1
+	h.state = SolPlayer.ST_BURST                        # $9302
+	h.burst = 0x7F                                      # $9307
+	pool.hero_state = h.state
+	pool.z5ab = h.burst
+	burst_live[i] = true
+	gear.burning[i] = true
+
+
+## RULES-15/16 -- after the level's picture: a charge his letters banked goes
+## to the gear, a satellite his letters gave becomes the gun he holds, and the
+## burst is told whether it still burns.
+func _gun_after() -> void:
+	for i in range(two.who.size()):
+		if not gear.foreign(i) or i >= two.guest_pool.size():
+			continue
+		var pool: SolObjects = two.guest_pool[i]
+		if pool == null:
+			continue
+		while pool.banked > 0:
+			pool.banked -= 1
+			gear.bank(i)
+		if pool.made != 0:
+			gear.gun[i] = pool.made
+			armed[i] = pool.made
+			pool.made = 0
+		if burst_live[i]:
+			var h: SolPlayer = two.sol[i]
+			if h.state != SolPlayer.ST_BURST and h.hurt == 0:
+				burst_live[i] = false
+		gear.burning[i] = burst_live[i]
 
 
 ## RULES-9 -- a Power Blade player whose health the level's own turn does not
