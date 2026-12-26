@@ -814,5 +814,18 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "h2-coop/replay.json",
+    "checkpoints": [
+      {
+        "tick": 918,
+        "all_alive": true
+      },
+      {
+        "tick": 3139,
+        "all_alive": true
+      }
+    ]
   }
 ]
