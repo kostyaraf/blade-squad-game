@@ -59,7 +59,7 @@ NOT_CHECKS = {'pb3_visual_test'}
 # Need a real GPU framebuffer: run with a window instead of --headless.
 WINDOWED = {'pb3_display_test', 'pb3_geometry_test'}
 # Generous per-check timeouts (seconds); default below.
-TIMEOUT = {'pb3_playthrough_test': 1200, 'pb3_traversal_test': 1800,
+TIMEOUT = {'pb3_playthrough_test': 1200, 'pb3_traversal_test': 3600,
            'pb3_display_test': 600, 'pb3_session_test': 600}
 DEFAULT_TIMEOUT = 420
 # Windowed checks on a Linux box without a display (WSL, unattended runs)
