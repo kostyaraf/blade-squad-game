@@ -7,7 +7,8 @@ extends SceneTree
 ## Usage: --script res://tests/sol_pb2_explore.gd -- /abs/config.json
 ## cfg: entry, gun, exact_scan, prefix [[n,pad]..], goal [x,y] (selection bias
 ## only), layer, cell (px), macros [names], seconds, hp_min, seed, out,
-## log_every, hp_cell (bool: separate cells per HP), max_chain.
+## log_every, hp_cell (bool: separate cells per HP), max_chain, need_at (the
+## entry a "changed" must lead to; other exits end the branch).
 const Snap = preload("res://tests/sol_pb2_snap.gd")
 var cfg: Dictionary
 var macro_pads: Array = []
@@ -110,6 +111,11 @@ func _initialize() -> void:
 			var dead := false
 			for pad in macro_pads[mi]:
 				var ev := s.advance(s.tick, [pad])
+				if ev == "changed" and cfg.has("need_at") and s.at != int(cfg.need_at):
+					# Another way out (the gate $03 to the boss) is not the
+					# room's own exit: that branch is dropped.
+					dead = true
+					break
 				if ev == "changed" or (ev == "list" and s.message.begins_with("STAGE CLEAR")):
 					done = true
 					break

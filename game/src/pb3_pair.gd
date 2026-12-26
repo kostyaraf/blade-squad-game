@@ -1046,7 +1046,7 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 					_water_after(i, before)
 					sol[i].x = (sol[i].x + carried.x) & 0xFFFF
 					sol[i].y = (sol[i].y + carried.y) & 0xFFFF
-					_sweep_sol(sol[i], before, int(pads[i]))
+					_sweep_sol(sol[i], before, int(pads[i]), wet[i] != 0)
 					_mud_after(i, before, int(pads[i]))
 			# Э5.8 -- and then his own weapons, because that is the order his
 			# own game keeps them in: he moves at $91B5, what he threw at
@@ -1119,10 +1119,17 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 const SOL_STANDING_DY := [-15, -8, 0, 8, 15]
 const SOL_CROUCHED_DY := [-4, 0, 8, 15]
 
-func _sol_clear(h: SolPlayer, at: Vector2i) -> bool:
+## RULES-5a -- in Power Blade water (M-1) he is moved by Nova's rule, and
+## going up there only his own ceiling point is asked ($A26E: one point over
+## his middle; Nova's is two pixels wide, `AF1B`: -1 and 0).  The whole width
+## of his chest made the box stricter than either hero: under a ceiling that
+## ends just beside him (p1.4, the walk-on block) he could not rise a single
+## pixel where she rises out of the water.  On dry land the box stays whole --
+## it is what keeps his chest out of thin ledges.
+func _sol_clear(h: SolPlayer, at: Vector2i, rising: bool = false) -> bool:
 	var body: Array = SOL_CROUCHED_DY if h.state == SolPlayer.ST_CROUCH \
 			else SOL_STANDING_DY
-	for dx in [-5, 0, 5]:
+	for dx in ([0] if rising else [-5, 0, 5]):
 		for dy in body:
 			var p := at + Vector2i(dx, dy) * 16
 			if solv.collision_at(p.x >> 4, p.y >> 4) >= Pb2AsSol.SOLID:
@@ -1133,7 +1140,7 @@ func _sol_clear(h: SolPlayer, at: Vector2i) -> bool:
 	return true
 
 
-func _sweep_sol(h: SolPlayer, before: Vector2i, pad: int) -> void:
+func _sweep_sol(h: SolPlayer, before: Vector2i, pad: int, wet_now: bool = false) -> void:
 	if not _sol_clear(h, before):
 		return
 	var wanted := Vector2i(h.x, h.y)
@@ -1147,7 +1154,7 @@ func _sweep_sol(h: SolPlayer, before: Vector2i, pad: int) -> void:
 			var delta: int = clampi(remaining, -16, 16)
 			var next := at
 			next[axis] += delta
-			if not _sol_clear(h, next):
+			if not _sol_clear(h, next, wet_now and axis == 1 and delta < 0):
 				if axis == 0:
 					h.vx = 0
 					h.speed = 0

@@ -1,1 +1,1 @@
-{"ended":0,"enemies":[],"entry":12,"id":1791037245774934,"message":"","players":[{"alive":true,"life":8,"slide_attack":false,"state":0,"traversal_frame":-1,"x":1248,"y":95}],"tick":659,"view":[1024,0]}
+{"ended":0,"enemies":[{"life":1,"slot":21,"state":1,"stun":0,"type":10,"x":224,"y":132}],"entry":12,"id":1798252421804115,"message":"","players":[{"alive":true,"life":8,"slide_attack":false,"state":0,"traversal_frame":-1,"x":1248,"y":106}],"tick":340,"view":[1024,0]}
