@@ -758,7 +758,6 @@
     ]
   },
   {
-<<<<<<< HEAD
     "file": "h3-sol/replay.json",
     "checkpoints": [
       {
@@ -775,7 +774,11 @@
       },
       {
         "tick": 10515,
-=======
+        "all_alive": true
+      }
+    ]
+  },
+  {
     "file": "p2-nova-pb2b/replay.json",
     "checkpoints": [
       {
@@ -808,7 +811,6 @@
       },
       {
         "tick": 10680,
->>>>>>> dev/c26-rec3
         "all_alive": true
       }
     ]
