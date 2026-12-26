@@ -1194,6 +1194,12 @@ static func _make(o: SolObjects) -> void:
 	if have != 0 and have == give:
 		o.life[FIRST] = 0x10                            # $92F7
 		SolSound.want_noise = 0x1D                      # $92FC -- $F1
+		if o.bank_burst:
+			# RULES-16 (W-3, PB3 only) -- kept as a charge for his menu
+			# instead of burning off now.
+			o.banked += 1
+			o.letters = 0
+			return
 		o.hero_state = 0x0D                             # $9302
 		o.z5ab = 0x7F                                   # $9307
 		o.letters = 0                                   # $930C
@@ -1202,6 +1208,8 @@ static func _make(o: SolObjects) -> void:
 	SolSound.want_noise = 0x1E                          # $9310 -- $F1
 	o.a[FIRST] = 0x2B if (o.hero_face & 0x80) != 0 else 0x35
 	o.mind[FIRST] = at                                  # $9324
+	if o.bank_burst:
+		o.made = at + 1                                 # RULES-16, PB3 only
 	o.id[FIRST] = give                                  # $9327
 	o.life[FIRST] = 0x10                                # $9347
 	_take_back(o)                                       # $934C

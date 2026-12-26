@@ -177,6 +177,12 @@ var hero_fuel := 0                  # $05AF -- what the wire has left
 var hero_pose := 0                  # $05B5 -- the walk the state itself asks
 var hero_step_t := 0                # $05A4 -- how far into that walk he is
 var z5ab := 0                       # $05AB -- the burst of the doubled weapon
+## RULES-16 (PB3 only, never set by either cartridge's own path) -- $92CD keeps
+## the doubled weapon as a charge (`banked`) instead of bursting, and says which
+## of the eight a new satellite was (`made`, one to eight) so the gear follows.
+var bank_burst := false
+var banked := 0
+var made := 0
 var hero_rise := 0                  # $05AD:$05AE -- the fall he has built up
 var hero_ground := 0                # $05CD -- what he is standing on, which
                                     #          the turning puts back to plain

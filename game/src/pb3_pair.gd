@@ -2156,6 +2156,13 @@ func _arm_spent(j: int, cost: int, i: int) -> void:
 		return
 	pool.cool[k] = 0
 	var n: int = 0x01 if cost >= 0x08 else cost
+	if k == SolObjects.SAT and live_session and game == PB2 and gear != null \
+			and gear.foreign(i):
+		# RULES-15 (W-2) -- on a Power Blade level the satellite is not shot
+		# down: the blow comes off its owner's bar, and a dry bar switches
+		# the gun off (`Pb3Gear.hurt_gun`).
+		gear.hurt_gun(i, n)
+		return
 	var leftv: int = pool.life[k] - n
 	if leftv > 0:
 		pool.life[k] = leftv
