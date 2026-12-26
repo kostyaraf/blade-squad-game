@@ -7,6 +7,16 @@ var tick := 0
 var previous: Array[int] = [0, 0]
 var message := ""
 var armed: Array[int] = []
+## RULES-13 (C-1, T-2) -- the pair's lives besides the ones being played, one
+## count for both ($071C in Solbrain, $9F in Power Blade 2: a new game puts two
+## there, `SolPanels.one("tries")`).  A door keeps it; only the list resets it.
+var lives := 0
+## Per player: pictures left before a fallen one comes back beside his partner,
+## -1 while he is up.  At nought he waits for a life and a partner on his feet.
+var back_in: Array[int] = []
+## C-1 "через ~3 с": three seconds of sixty pictures.  PB3's own rule, not a
+## number of either cartridge.
+const RETURN_WAIT := 180
 
 
 func _init(heroes: Array) -> void:
@@ -25,6 +35,8 @@ func enter(flow: bool = true) -> bool:
 	gear = Pb3Gear.new(kinds)
 	prepare()
 	message = ""
+	lives = SolPanels.one("tries")
+	back_in.fill(-1)
 	return true
 
 
@@ -48,6 +60,10 @@ func prepare() -> void:
 	armed.clear()
 	for _hero in kinds:
 		armed.append(-1)
+	if back_in.size() != kinds.size():
+		back_in.clear()
+		for _hero in kinds:
+			back_in.append(-1)
 	for i in range(two.who.size()):
 		if two.who[i] == Pb3Pair.PB2:
 			# $D05D: live heroes start with health and an active sprite slot.
@@ -114,7 +130,13 @@ func advance(frame: int, words: Array) -> String:
 	var owner: Pb2Status = _bar_of_level()
 	var was_energy: int = two.host_status.energy if owner != null else 0
 	var was_tanks: int = two.host_status.tanks if owner != null else 0
+	# RULES-13 -- $88BA, a Power Blade boss's extra life, lands in the level's
+	# status; it is the pair's.
+	var was_lives: int = two.host_status.lives if two.host_status != null else 0
 	two.step(play_words)
+	if two.host_status != null and two.host_status.lives > was_lives:
+		two.lives_won += two.host_status.lives - was_lives
+		two.host_status.lives = was_lives
 	if owner != null:
 		# With nobody of Power Blade hosting, the level's status stands for
 		# the first player's bar (`_sync_gear`).  RULES-9: capsules now go
@@ -186,10 +208,82 @@ func resolve() -> String:
 				two.gone[i] = true
 	if two.host_status != null and two.host_status.out_of_time:
 		two.gone.fill(true)
+	lives = mini(0xFF, lives + two.lives_won)
+	two.lives_won = 0
 	if not two.alive():
+		if lives > 0:
+			return _respawn()
 		message = "TEAM DOWN - CHOOSE A LEVEL TO RETRY"
 		leave()
 		return "list"
+	_bring_back()
+	var out: Array = two.gone.duplicate()
+	var event: String = _move_on()
+	if event == "changed":
+		_after_door(out)
+	return event
+
+
+## RULES-13 (C-1) -- a fallen player comes back beside his partner after
+## RETURN_WAIT pictures, for one of the pair's lives, with half his health.
+## With no life left he waits; a try bought later brings him back.
+func _bring_back() -> void:
+	for i in range(kinds.size()):
+		if not two.gone[i]:
+			back_in[i] = -1
+			continue
+		if back_in[i] < 0:
+			back_in[i] = RETURN_WAIT
+		if back_in[i] > 0:
+			back_in[i] -= 1
+			continue
+		if lives <= 0:
+			continue
+		for mate in range(kinds.size()):
+			if mate != i and two.can_take_back(mate):
+				lives -= 1
+				two.revive(i, mate, two.full_health(i) >> 1)
+				back_in[i] = -1
+				break
+
+
+## RULES-13 (GAP-110) -- through a door a fallen player does not wait out his
+## three seconds: he comes in with the others for a life of the pair, with
+## half his health; with no life left he stays out of the new room as well.
+func _after_door(out: Array) -> void:
+	for i in range(kinds.size()):
+		if not bool(out[i]):
+			continue
+		if lives > 0:
+			lives -= 1
+			two.set_health(i, two.full_health(i) >> 1)
+			back_in[i] = -1
+		else:
+			two.knock_out(i)
+
+
+## RULES-13 (T-2, section 4.7) -- nobody left standing and a life left: the
+## pair begins the room again, everybody whole, for one life.  A Power Blade
+## area is opened again at its own entrance with its clock wound up ($D063);
+## a Solbrain stage is raised again from its own record, which is where the
+## cartridge puts a spent try ($97A7 -> mode $1D, the stage named in $55).
+## The rest of what a door keeps (bars, tanks, purse, capsules taken) is kept.
+func _respawn() -> String:
+	lives -= 1
+	back_in.fill(-1)
+	if two.hyb >= 0:
+		return _raise_segment(two.hyb_seg, "respawn")
+	if two.game == Pb3Pair.PB2:
+		var world: Pb2Objects = two.host_pb2
+		var ev: String = _travel(Pb3Pair.PB2, two.stage, two.area,
+				world.phase, world.boss, true)
+		return "respawn" if ev == "changed" else ev
+	var ev2: String = _travel(Pb3Pair.SOL, two.stage, 0)
+	return "respawn" if ev2 == "changed" else ev2
+
+
+## Where the room goes from here when somebody is still standing.
+func _move_on() -> String:
 	if two.hyb >= 0:
 		return _hybrid_resolve()
 	if two.game == Pb3Pair.PB2:
@@ -231,6 +325,11 @@ func _hybrid_resolve() -> String:
 	var seg: int = two.hyb_seg + 1
 	if seg >= Pb3Pair.hybrid_segments(two.hyb):
 		return _cleared()
+	return _raise_segment(seg, "changed")
+
+
+## One segment of a hybrid level raised the way a door raises a level.
+func _raise_segment(seg: int, event: String) -> String:
 	var level: int = two.hyb
 	var old_world: Pb2Objects = two.host_pb2
 	var purse: int = two.purse()
@@ -245,7 +344,7 @@ func _hybrid_resolve() -> String:
 		two.host_status.restart_time(two.came, 0)
 	_wake_menu()
 	prepare()
-	return "changed"
+	return event
 
 
 ## HYB-04 -- a Power Blade door leaves $27 at 4 (leaving) in the gear's

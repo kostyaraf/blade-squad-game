@@ -335,13 +335,15 @@ func suit_panel() -> void:
 			s.leave()
 
 
-## GAP-82 -- the try panel is not sold to Nova while the pair has no lives.
+## RULES-13 (GAP-82 closed) -- the try panel sells Nova a life of the pair.
 func try_panel() -> void:
 	var s := sol_stand([NOVA], [Vector2i(2312, 1215)])
 	s.two.set_purse(250)
 	idle(s, 20)
+	var before: int = s.lives
 	idle(s, 30, [Pad.DOWN])
-	check(s.two.purse() == 250, "[N] try panel: not sold (%d)" % s.two.purse())
+	check(s.two.purse() == 50, "[N] try panel: two hundred paid (%d)" % s.two.purse())
+	check(s.lives == before + 1, "[N] try panel: a life for the pair (%d -> %d)" % [before, s.lives])
 	s.leave()
 
 
