@@ -93,8 +93,8 @@ const REGEN_CAP := 8                    # half of the sixteen cells
 var level_game := -1
 var regen: Array[int] = []
 ## RULES-9 (table 4.3) -- what the Power Blade blade's three capsules give a
-## Solbrain player: one more step of his fist's wave, up to three.  The wave
-## itself is plan item 17; until it is made the step is only kept.
+## Solbrain player: one more step of his fist's wave, up to three.  What a
+## step does is `Pb3Pair.WAVE_*` (RULES-17, GAP-90).
 const WAVE_CAP := 3
 var wave: Array[int] = []
 
