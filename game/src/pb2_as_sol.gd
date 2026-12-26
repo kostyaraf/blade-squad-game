@@ -16,7 +16,7 @@ class_name Pb2AsSol
 ## | Power Blade 2        | Solbrain code | what the Solbrain hero then does |
 ## |----------------------|---------------|----------------------------------|
 ## | class $80, a wall    | `$10`         | `>= $80`, solid                  |
-## | terrain 4, water     | `$0D`         | `$9505` -> `_wet`                |
+## | terrain 4, water     | `$00`         | lifted by the pair: `Pb3Pair` M-1 |
 ## | terrain 3, mud       | `$00`         | held by the pair: `Pb3Pair` M-2  |
 ## | terrain $87, belt    | `$16`         | `$963D` -> `vx + 8`              |
 ## | terrain $88, belt    | `$17`         | `$963D` -> `vx - 8`              |
@@ -40,9 +40,10 @@ const VIEW_TOP := 16
 
 ## $10 -- a wall. Shifted up by three this is the $80 the hero tests.
 const SOLID := 0x10
-## $0D is water; $16/$17 are solid belts ($B0/$B8 after the native shift).
+## $16/$17 are solid belts ($B0/$B8 after the native shift).  Water is not
+## handed out as his own $0D any more (M-1, RULES-5): the pair moves him in it
+## by Power Blade 2's rule, `terrain_feel` is what it asks.
 const PLAIN := 0x0C
-const WATER := 0x0D
 const BELT_RIGHT := 0x16
 const BELT_LEFT := 0x17
 
@@ -99,7 +100,6 @@ func collision_at(px: int, py: int) -> int:
 	# of the bottom is how a hero dies, not something a wall prevents.
 	if py >= height_tiles * 8:
 		return 0x00
-	var wet := _line_says(py) == 0x04
 	py = _asked_y(py)
 	# $A194 -> $963D: belts must retain both solidity and their push bit.
 	# Test terrain before the wall class, because both PB2 belts are solid.
@@ -111,10 +111,10 @@ func collision_at(px: int, py: int) -> int:
 			return BELT_LEFT
 	if src.class_byte(px, py) == 0x80:
 		return SOLID
-	# Mud is not water (M-2, QAI-14): the pair holds him in it by Power Blade
-	# 2's own rule ($B44E), so his own map only sees air there.
-	if wet or terrain == 0x04:
-		return WATER
+	# Neither mud (M-2, QAI-14) nor water (M-1, RULES-5) is his own: the pair
+	# moves him in both by Power Blade 2's rule ($B44E, $B4AF), so his own map
+	# only sees air there.  His own water ($95AD) would let him sink out of a
+	# Power Blade pool that has no floor.
 	return 0x00
 
 
@@ -160,7 +160,8 @@ func _line_says(py: int) -> int:
 ## $ABA6 and $F42C -- Power Blade 2's terrain byte at a point, read the way
 ## its own hero feels the level around him: the line across the area first
 ## ($B34A), then the turned-about ceiling of kind four ($AC1D), then the map.
-## Hero line in, as `collision_at` takes it.  The pair asks this for mud.
+## Hero line in, as `collision_at` takes it.  The pair asks this for mud
+## and for water.
 func terrain_feel(px: int, py: int) -> int:
 	if src == null or px < 0 or py < 0 or px >= width_tiles * 8:
 		return 0
