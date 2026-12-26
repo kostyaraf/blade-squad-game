@@ -53,6 +53,6 @@ func _initialize() -> void:
 	# Kind 10 (p6.1): water from the line down to $98.
 	a = room(54)
 	a.live_line = 0x50
-	check(a.collision_at(100, 0x60 - 16) == Pb2AsSol.WATER or a.collision_at(100, 0x60 - 16) == Pb2AsSol.SOLID, "kind 10: water under the line")
+	check(a.terrain_feel(100, 0x60 - 16) == 0x04 or a.collision_at(100, 0x60 - 16) == Pb2AsSol.SOLID, "kind 10: water under the line")
 	print("SPB2-61 line areas: ", failed, " failures")
 	quit(1 if failed else 0)

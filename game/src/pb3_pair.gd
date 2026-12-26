@@ -196,6 +196,26 @@ var climbers: Dictionary = {}
 ## picture ended, and the floor the mud lent him for it.  See `_mud_after`.
 var in_mud: Array[bool] = []
 var mud_box: Array = []
+## M-1 (RULES-5) -- a Solbrain hero in Power Blade water, by Nova's rule.
+## `wet` is the share the water takes this picture (Nova's $05A2: $40, or
+## nought when dry); `swim_v` his fall in Nova's units (1/256 of a pixel a
+## picture), carried from picture to picture while he swims, or `DRY`;
+## `swim_frac` the sixteenths his own place cannot keep; `swim_was` what was
+## put in him before his step: his rise, his hold and his gravity.  See
+## `_water_before`.
+## T-3 (RULES-4) -- the ending's lift ($A026): the Solbrain hero it lifts
+## this picture and where he stood before it, or null.  See `_walk_sol`.
+var lift_actor: SolPlayer = null
+var lift_from := 0
+## And a Power Blade hero the lift has taken off the top of the screen: she
+## is not drawn and not stepped any more.  Her place is one byte of the
+## screen and would come round its foot.
+var lifted: Array[bool] = []
+var wet: Array[int] = []
+var swim_v: Array[int] = []
+var swim_frac: Array[int] = []
+var swim_was: Array = []
+const DRY := 0x7FFFFFFF
 ## The Power Blade hero's own numbers ($B44E's sinking, its drowning line, the
 ## screen lines his probes are held to), from game/data like every ROM value.
 static var _pb2_cfg: Dictionary = {}
@@ -298,6 +318,11 @@ func _init(from: int, st: int, ar: int, kinds: Array) -> void:
 		gone.append(false)
 		in_mud.append(false)
 		mud_box.append([])
+		lifted.append(false)
+		wet.append(0)
+		swim_v.append(DRY)
+		swim_frac.append(0)
+		swim_was.append([])
 		if k == PB2:
 			var w := Pb2Objects.new(pb2v)
 			var p := Pb2Player.new(pb2v)
@@ -397,10 +422,15 @@ func world_of(i: int) -> Vector2i:
 
 ## Put him there, his feet on that pixel.
 func place_at(i: int, w: Vector2i) -> void:
+	lifted[i] = false
 	if who[i] == SOL:
 		var p: SolPlayer = sol[i]
 		p.place(w.x << 4, (_hero_y(w.y) - SolPlayer.FOOT_DY / 16) << 4)
 		in_mud[i] = false
+		wet[i] = 0
+		swim_v[i] = DRY
+		swim_frac[i] = 0
+		swim_was[i] = []
 		# $948D -- under two and thirty the pad does not reach him at all
 		# ($94A5), and `place` puts the count back to nought.  He is meant to
 		# be already standing here, not to have just arrived.
@@ -891,6 +921,11 @@ func _stand_in() -> void:
 		return
 	if spare_sol == null:
 		spare_sol = SolPlayer.new(solv)
+	# T-3: while the ending lifts him ($A026) he is the one who rises, and the
+	# Power Blade hero follows him -- he is not put back under her.
+	if live_session and turn_sol.script_proxy and host_script.lifting \
+			and spare_sol.state == SolPlayer.ST_AIR:
+		return
 	if live_session:
 		spare_sol.pool = host_sol
 		turn_sol.hero = spare_sol
@@ -984,8 +1019,10 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 				if live_session and game == PB2:
 					carried = _sol_take_row(i)
 					_mud_floor(i)
+					_water_before(i, int(pads[i]))
 				sol[i].step(int(pads[i]))
 				if live_session and game == PB2:
+					_water_after(i, before)
 					sol[i].x = (sol[i].x + carried.x) & 0xFFFF
 					sol[i].y = (sol[i].y + carried.y) & 0xFFFF
 					_sweep_sol(sol[i], before, int(pads[i]))
@@ -1023,6 +1060,8 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 		var held: int = int(pads[i])
 		var hit: int = held & ~last_pad[i]
 		last_pad[i] = held
+		if lift_actor != null or lifted[i]:
+			continue                        # T-3: `_lift_pb2` carries her
 		# $8BBE -- the break in the middle of the fifth stage takes the pad
 		# away from whoever the area's own hero is and holds it towards the
 		# left itself.  A guest is left his own pad: the break is a thing the
@@ -1042,6 +1081,8 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 				Pb2Turn.mirror(v, q)
 	if game == SOL:
 		ride_seen = host_sol.z75 if down.ride_line >= 0 else -1
+	if lift_actor != null:
+		_lift_pb2()
 	_drive_view()
 	_hold_them_in()
 	_mirror_them()
@@ -1223,6 +1264,142 @@ func _mud_after(i: int, before: Vector2i, pad: int) -> void:
 		gone[i] = true
 
 
+## T-3 (RULES-4; GAP-NS2-01, принято по рекомендации А) -- the ending of
+## s19 lifts its hero off the top of the screen ($9FC4 -> $A026) and only
+## then fades.  No cartridge has a Power Blade hero there, so the rule is
+## PB3's: she goes up with the same lift -- her own step is not run, she
+## rises by exactly what the lifted Solbrain hero rose this picture, through
+## whatever is over her, in her rising picture.  The view slid since her last
+## step is taken off her as her own step would ($D34D).
+func _lift_pb2() -> void:
+	var dy: int = _signed16(lift_actor.y - lift_from) << 4
+	for i in range(who.size()):
+		if who[i] != PB2 or gone[i] or lifted[i]:
+			continue
+		var q: Pb2Player = pb2[i]
+		q.x -= q.shift << 8
+		q.y -= q.shift_y << 8
+		if (q.y + dy) >> 8 < HEAD:
+			# Her head is at the top of the screen: she has gone up out of it.
+			q.y = HEAD << 8
+			lifted[i] = true
+		else:
+			q.y += dy
+		q.vy = 0
+		q.vx = 0
+		q.state = 0x01
+		q.sub = Pb2Player.SUB_AIR
+		q._set_pose(Pb2Player.POSE_RISE)
+	lift_actor = null
+
+
+## M-1 (RULES-5; принято по рекомендации А, `docs/pb3-merge-design.md`) --
+## Power Blade 2 water for the Solbrain hero, by Power Blade 2's own rule.
+## No cartridge has this pair: his body, his walk and his jump stay his own,
+## and only what the water does to a hero is Nova's ($B316 -> $B4AF,
+## `Pb2Player._terrain` and `_swim`):
+##
+## * his head (five to the right, $B520's first point) and his waist (six to
+##   the left and five to the right) are asked for terrain 4, one line higher
+##   than Nova's points because his feet stand on the floor line and hers one
+##   above it.  Head or waist under water, the water takes half of every
+##   movement ($B16D) and holds his fall to `fall_max_slow` ($921B);
+## * waist under water and in the air, his fall is pushed towards
+##   `swim_limit` by `swim_up` every picture ($B4AF) and then Nova's own
+##   weight is put on it ($91EF: `gravity`, and `gravity_released` more on
+##   the way up with A let go) -- so holding A carries a jump from the floor
+##   up through the water, and letting go brings him back down;
+## * his own pushes of the jump ($A005, up to `hold_max` while A is held)
+##   are his body and stay his own; the water only takes half of them.
+##
+## His step does the moving and the meeting of floors and ceilings: the fall
+## is handed to him as his rise, already halved, with his own gravity taken
+## off for the picture.  Only whole numbers; every value from
+## game/data/pb2/player.json.
+func _water_before(i: int, pad: int) -> void:
+	var h: SolPlayer = sol[i]
+	wet[i] = 0
+	swim_was[i] = []
+	if h.state >= 0x0C or climbers.has(i) or in_mud[i]:
+		swim_v[i] = DRY
+		return
+	var cfg := _pb2_rules()
+	var at := solv as Pb2AsSol
+	var px: int = (h.x & 0xFFFF) >> 4
+	var feet: int = ((h.y + SolPlayer.FOOT_DY) & 0xFFFF) >> 4
+	var head: bool = at.terrain_feel(px + 5, _feel_line(feet - 31, cfg)) == 0x04
+	var waist: bool = at.terrain_feel(px + 5, _feel_line(feet - 15, cfg)) == 0x04 \
+			or at.terrain_feel(px - 6, _feel_line(feet - 15, cfg)) == 0x04
+	if not head and not waist:
+		if swim_v[i] != DRY and swim_frac[i] >= 0 and h.state == SolPlayer.ST_AIR:
+			# Out of the water he keeps the whole of the speed it was halving
+			# -- Nova's `vy` is the same number in and out of it.
+			h.rise = swim_v[i] >> 4
+		swim_v[i] = DRY
+		return
+	wet[i] = 0x40                           # $B394 / $B4AF
+	if h.state != SolPlayer.ST_AIR:
+		swim_v[i] = DRY
+		return
+	# What he fell with last picture, unless his own step changed it since
+	# (a push of his jump, a ceiling): then his own rise is the truth.
+	var v: int = swim_v[i]
+	if v == DRY or swim_frac[i] < 0:
+		v = h.rise << 4
+	if waist:
+		# $B4AF -- `state & 1` is the air for Nova too; `sub $0E` is the
+		# wading suit's own swim, which he has no part in.
+		var up: Array = cfg["swim_up"]
+		v = Pb2Player._toward(v, int(cfg["swim_limit"]),
+				int(up[0]) if v < 0 else int(up[1]))
+	# $91EF and $921B -- her weight, and the water's hold on the way down.
+	v += int(cfg["gravity"])
+	if v < 0:
+		if (pad & Pad.A) == 0:
+			v += int(cfg["gravity_released"])
+	elif v >= int(cfg["fall_max_slow"]):
+		v = int(cfg["fall_max_slow"])
+	swim_v[i] = v
+	# $B16D -- half of it, and the sixteenths his place has no room for kept.
+	var total: int = maxi(swim_frac[i], 0) + (v >> 1)
+	swim_frac[i] = total & 0x0F
+	swim_was[i] = [total >> 4, h.hold, h.gravity]
+	h.rise = total >> 4
+	h.gravity = 0
+
+
+## Nova's $F42C keeps her probes on the screen of a sideways area.
+func _feel_line(line: int, cfg: Dictionary) -> int:
+	if pb2v.vertical:
+		return line
+	var top: int = 0x10 - int(cfg["view_top"])
+	var bottom: int = 0xAF - int(cfg["view_top"])
+	return clampi(line, top, bottom)
+
+
+func _water_after(i: int, before: Vector2i) -> void:
+	if wet[i] == 0:
+		return
+	var h: SolPlayer = sol[i]
+	var d := Vector2i(_signed16(h.x - before.x), _signed16(h.y - before.y))
+	# $B16D -- half of every movement across.
+	h.x = (before.x + (d.x >> 1)) & 0xFFFF
+	if swim_was[i].is_empty():
+		# He began the picture on the ground: all of it, both ways.
+		h.y = (before.y + (d.y >> 1)) & 0xFFFF
+		return
+	var was: Array = swim_was[i]
+	h.gravity = int(was[2])
+	if h.rise != int(was[0]):
+		# His own step changed the rise: a push of his own jump ($A2BE), a
+		# ceiling ($A08F) or the floor ($A30C).  A push moved him by all of
+		# it, so the water takes its half now; next picture starts from what
+		# he has.
+		if h.hold != int(was[1]) and h.rise < 0:
+			h.y = (before.y + (d.y >> 1)) & 0xFFFF
+		swim_frac[i] = -1
+
+
 ## PB3 traversal bridge: $94A9 ladders and $9036 slides use the native
 ## level's probes and ROM speeds, while Solbrain keeps his own art/weapons.
 func _sol_traversal(i: int, pad: int) -> bool:
@@ -1351,6 +1528,24 @@ func _walk_sol(hold: int) -> void:
 		pads_now.resize(who.size())
 		pads_now.fill(scripted)
 		_let_go_held()
+	lift_actor = null
+	if live_session and host_script.lifting:
+		# T-3 (GAP-NS2-01, принято по рекомендации А) -- the ending's lift
+		# ($9FC4 -> $A026) wrote a rise into the stage's hero and waits for
+		# him to leave the top of the screen.  With no Solbrain hero of the
+		# stage alive it is the stand-in who has it, and nobody steps him:
+		# he is stepped here, with the buttons the script handed him, by his
+		# own code, as the stage's hero would be.  Every Power Blade hero is
+		# then carried up by what he rose (`_lift_pb2`).
+		if turn_sol.script_proxy and spare_sol != null:
+			lift_actor = spare_sol
+			lift_from = spare_sol.y
+			spare_sol.suit = 8
+			spare_sol.step(host_script.g(0x06) | host_script.g(0x04))
+			spare_sol.suit = 0
+		elif host >= 0 and who[host] == SOL and not gone[host]:
+			lift_actor = sol[host]
+			lift_from = sol[host].y
 	_walk_them(false, 0, 0, hold)
 	pads_now = saved_pads
 	# $91C0 -- and the stage's own hero into the table, where the order has it,

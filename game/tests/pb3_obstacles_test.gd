@@ -132,10 +132,13 @@ func water_translation() -> void:
 	var floor := LabFloor.new()
 	floor.material = 4
 	var borrowed := Pb2AsSol.new(floor)
-	check(borrowed.collision_at(64,64) == Pb2AsSol.WATER and not borrowed.hurts_at(64,64),
+	# M-1 (RULES-5): his own map sees air in PB2 water; the pair lifts him by
+	# Nova's rule from what `terrain_feel` says.
+	check(borrowed.collision_at(64,64) == 0x00 and borrowed.terrain_feel(64,64) == 0x04 \
+			and not borrowed.hurts_at(64,64),
 			"PB2 water stays water, not a death tile")
 	floor.material = 2
-	check(borrowed.collision_at(64,64) != Pb2AsSol.WATER and borrowed.hurts_at(64,64),
+	check(borrowed.terrain_feel(64,64) != 0x04 and borrowed.hurts_at(64,64),
 			"PB2 hazard is not converted to water")
 	var source := WetSol.new()
 	var level := SolAsPb2.new(source)

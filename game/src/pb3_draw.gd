@@ -292,7 +292,9 @@ func _guest_table() -> void:
 			# $B248: the host counts down the guest's native PB2 grace.
 			grace = two.guest_row[guest][Pb2Objects.F_STUN] != 0
 			tick = two.host_pb2.frame
-		if two.gone[guest] or (grace and (tick & 1) != 0):
+		# T-3: a Power Blade hero the ending lifted off the screen is gone
+		# from it, not from the game.
+		if two.gone[guest] or two.lifted[guest] or (grace and (tick & 1) != 0):
 			guest_oam.fill(Pb2Sprites.HIDDEN)
 			return
 	if two.who[guest] == PB2:
