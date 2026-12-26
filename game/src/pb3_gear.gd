@@ -92,6 +92,11 @@ const REGEN_CAP := 8                    # half of the sixteen cells
 ## the session; below nought outside a level, where nothing regrows.
 var level_game := -1
 var regen: Array[int] = []
+## RULES-9 (table 4.3) -- what the Power Blade blade's three capsules give a
+## Solbrain player: one more step of his fist's wave, up to three.  The wave
+## itself is plan item 17; until it is made the step is only kept.
+const WAVE_CAP := 3
+var wave: Array[int] = []
 
 ## Result for the whole session, including the last frame of a refill/change.
 var playing := true
@@ -110,6 +115,7 @@ func _init(kinds: Array, energy_: int = 16, tanks_: int = 0) -> void:
 		last_pad.append(0)
 		clear_shots.append(false)
 		regen.append(0)
+		wave.append(0)
 		gun.append(1 if k == SOL else 0)
 		var s := Pb2Status.new()
 		# $56 -- every suit at once, which is the whole of Э5.5 on this side.

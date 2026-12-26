@@ -207,9 +207,33 @@ var row_for := -1
 var row_told := PackedInt32Array()
 
 
+## RULES-9/10 -- the session's gear (each player's bar, tanks and wave), lent
+## so that a pickup can be given to whoever took it.  Null off a session, and
+## then everything is given the way it always was.
+var gear: Pb3Gear = null
+## RULES-10 (I-3, GAP-80) -- the pair's purse while the level has no Solbrain
+## pool to keep it in: points of a Power Blade area wait here for the next
+## stage.  On a Solbrain stage the purse is the stage pool's own $05C6.
+var wallet := 0
+## RULES-10 (GAP-81) -- blows a Power Blade hero's panel shield still takes
+## for him on a Solbrain stage, as Solbrain's own shield counts them ($05C8).
+var shield_left: Array[int] = []
+## RULES-9 (I-4) -- what the last foreign pickup gave each player and how many
+## more pictures it is shown over him: `[word, pictures]`.
+var note: Array = []
+
+
 ## Break RefCounted cycles when the session leaves an area. The callbacks
 ## point back to this pair, and a Solbrain hero and pool own each other.
 func release() -> void:
+	gear = null
+	if host_pb2 != null:
+		host_pb2.pick_hook = Callable()
+	if host_sol != null:
+		host_sol.pick_hook = Callable()
+	for p in sol:
+		if p != null:
+			p.panel_bought = Callable()
 	if turn_pb2 != null:
 		turn_pb2.walk = Callable()
 	if turn_sol != null:
@@ -650,7 +674,7 @@ func _raise_flow() -> void:
 			var row := Pb2Objects.empty_row()
 			row[Pb2Objects.F_LIFE] = 0x10
 			guest_row[i] = row
-			guest_at[i] = [row, [0x0F, 6, 13], 0, 0, false]
+			guest_at[i] = [row, [0x0F, 6, 13], 0, 0, false, i]
 			host_pb2.more_guests.append(guest_at[i])
 			host_pb2.guest_arms.append([arms[i], _arm_spent.bind(i)])
 		else:
@@ -661,6 +685,16 @@ func _raise_flow() -> void:
 			guest_at[i] = [carrier, [0x01, 0, 0, 0x10, 0x10]]
 			host_sol.more_guests.append(guest_at[i])
 			host_sol.guest_arms.append([arms[i], _arm_spent.bind(i)])
+	# RULES-9/10 -- whoever touches a thing of the level gets it.
+	if host_pb2 != null:
+		host_pb2.pick_hook = _pb2_take
+	if host_sol != null:
+		host_sol.pick_hook = _sol_take
+	for i in range(who.size()):
+		shield_left.append(0)
+		note.append(["", 0])
+		if who[i] == SOL and sol[i] != null:
+			sol[i].panel_bought = _panel_bought.bind(i)
 	# RULES-14 (C-3) -- with two heroes a thing goes for the nearer one.
 	foe_aim = null
 	if who.size() >= 2:
@@ -775,6 +809,15 @@ func step(pads: Array) -> void:
 		if live_session and who[i] == SOL and not _sol_departing(i) \
 				and _sol_off_foot(i):
 			gone[i] = true
+	# RULES-9/10 -- the words over them fade, and a Power Blade hero may be
+	# ducking on a panel.
+	for i in range(note.size()):
+		if int(note[i][1]) > 0:
+			note[i][1] = int(note[i][1]) - 1
+	if game == SOL and live_session:
+		for i in range(who.size()):
+			if who[i] == PB2:
+				_nova_panel(i)
 
 
 ## Out of the bottom of the area -- in both games the fall that kills.
@@ -1556,6 +1599,9 @@ func _harvest() -> void:
 			continue
 		if who[i] == SOL:
 			sol[i].suit = maxi(0, sol[i].suit - took)
+		elif shield_left.size() > i and shield_left[i] > 0:
+			# RULES-10 (GAP-81) -- the panel's shield takes the blow.
+			shield_left[i] -= 1
 		else:
 			var s: PackedByteArray = things[i].slots[0]
 			s[Pb2Objects.F_LIFE] = maxi(0, s[Pb2Objects.F_LIFE] - took)
@@ -2084,6 +2130,256 @@ func _shove(i: int, by: Vector2i) -> void:
 ## Is that pixel inside something, asked in the level's own terms.
 func _solid(w: Vector2i) -> bool:
 	return solv.collision_at(w.x, _hero_y(w.y) - 8) >= Pb2AsSol.SOLID
+
+
+## RULES-9 (I-1, I-2, I-4; GAP-01, GAP-02, GAP-07) -- a thing of the level
+## goes to whoever touched it, said in his own terms (table 4.3 of
+## `docs/pb3-merge-design.md`).  A hero of the level's own game takes it the
+## cartridge's way; the other game's hero gets the line of the table for it,
+## and a thing he can no longer use is worth `SPARE_POINTS` to the purse.
+##
+## GAP-80 -- the points are those of the small coin ($827E gives five).
+const SPARE_POINTS := 0x05
+## How many pictures the word over a hero stays (I-4).
+const NOTE_TIME := 40
+## A Power Blade hero's feet stand one line above a Solbrain hero's on the
+## same floor, so the panel under him is asked one line lower.
+const PANEL_PROBE := 1
+
+
+## A collectable of a Power Blade area, touched by `actor` (-1 is the row at
+## $0400).  True when it was given out here and $B4CD must not run.
+func _pb2_take(actor: int, sub: int) -> bool:
+	if gear == null or actor < -1:
+		return false
+	var i: int = host if actor < 0 else actor
+	if i < 0 or i >= who.size():
+		return false
+	var k: int = sub & 0x0F
+	if who[i] == PB2:
+		var st: Pb2Status = gear.st[i]
+		if k == 4:
+			# $B58A turns the stage's suit over in $56; in PB3 every suit is
+			# his from the start (Э5.5), so the turn would take one away.
+			# Table 4.3: the capsule fills the bar instead.
+			if st.energy >= int(st.cfg["cap_energy"]):
+				_spare_points(i)
+				return true
+			st.energy = int(st.cfg["cap_energy"])
+			Pb2Sound.want(0x1F)                 # $B5A2
+			_tell(i, "EN")
+			return true
+		if i == host:
+			return false                        # his own, $B4CD as it stands
+		# A second Power Blade hero: $B4CD on his own counters.
+		st.life = things[i].slots[0][Pb2Objects.F_LIFE]
+		st.take(sub)
+		things[i].slots[0][Pb2Objects.F_LIFE] = st.life
+		return true
+	return _sol_gets_pb2(i, k)
+
+
+## Table 4.3, the Solbrain column, for a Power Blade collectable.
+func _sol_gets_pb2(i: int, k: int) -> bool:
+	var st: Pb2Status = gear.st[i]
+	var cfg: Dictionary = st.cfg
+	var cap: int = int(cfg["cap_energy"])
+	match k:
+		0:                                      # health: the same share
+			var full: int = SolPanels.one("suit_full")
+			var p: SolPlayer = sol[i]
+			if p.suit < full:
+				p.suit = mini(full, p.suit + hurt_to_sol(int(cfg["refill_life"])))
+				Pb2Sound.want(0x1B)
+				_tell(i, "HP")
+				return true
+		1:                                      # energy: his own bar
+			if st.energy < cap:
+				st.energy = mini(cap, st.energy + int(cfg["refill_energy"]))
+				Pb2Sound.want(0x1B)
+				_tell(i, "EN")
+				return true
+		2:                                      # a spare health tank
+			if st.life_tanks < int(cfg["cap_life_tank"]):
+				st.life_tanks += 1
+				Pb2Sound.want(0x1D)
+				_tell(i, "HT")
+				return true
+		3:                                      # a spare energy tank
+			if st.tanks < int(cfg["cap_energy_tank"]):
+				st.tanks += 1
+				Pb2Sound.want(0x1D)
+				_tell(i, "ET")
+				return true
+		4:                                      # the suit capsule: full bar
+			if st.energy < cap:
+				st.energy = cap
+				Pb2Sound.want(0x1F)
+				_tell(i, "EN")
+				return true
+		5, 6, 7:                                # the blade's three: the wave
+			if gear.wave[i] < Pb3Gear.WAVE_CAP:
+				gear.wave[i] += 1
+				Pb2Sound.want(0x1D)
+				_tell(i, "WV")
+				return true
+	_spare_points(i)
+	return true
+
+
+## A thing to pick up of a Solbrain stage, touched by one of its guests.
+## Coins, the bomb and "?" are the stage's own business whoever touches them
+## (the coins land in the stage pool, which is the purse).  The letters are
+## what changes: a Power Blade hero takes energy for one (I-2), a second
+## Solbrain puts it into his own three boxes (I-1, table 4.3).
+func _sol_take(hero: SolPlayer, slot: int, kind: int) -> bool:
+	if gear == null or (kind != 0x05 and kind != 0x06):
+		return false
+	var i: int = guest_sol.find(hero)
+	if i < 0:
+		return false
+	if who[i] == PB2:
+		var st: Pb2Status = gear.st[i]
+		var cap: int = int(st.cfg["cap_energy"])
+		SolSound.want_noise = 0x10              # $82DA -- the letter's noise
+		if st.energy < cap:
+			st.energy = mini(cap, st.energy + int(st.cfg["refill_energy"]))
+			_tell(i, "EN")
+		else:
+			_spare_points(i)
+		host_sol.id[slot] = 0                   # $8336 -- simply let go
+		return true
+	# $82B5/$82F3 on his own boxes: the first pair of bits still empty.
+	var g: SolObjects = guest_pool[i]
+	var bits: Array = [0x01, 0x04, 0x10] if kind == 0x05 else [0x02, 0x08, 0x20]
+	var which := 0
+	while which < 3 and (g.letters & (0x03 << (which * 2))) != 0:
+		which += 1
+	host_sol.id[slot] = 0
+	if which >= 3:
+		return true                             # $8336 -- all three are full
+	SolSound.want_noise = 0x10                  # $82DA/$8318
+	g.letters |= int(bits[which])
+	if which != 2:
+		g.w_kind[0x0C + which] = int(g.sat_table["letter_blink"][0])
+	_tell(i, "AB")
+	return true
+
+
+## I-4 -- nothing he cannot use simply vanishes: it is worth points.
+func _spare_points(i: int) -> void:
+	add_points(SPARE_POINTS)
+	_tell(i, "PT")
+
+
+func _tell(i: int, word: String) -> void:
+	if i >= 0 and i < note.size():
+		note[i] = [word, NOTE_TIME]
+
+
+## RULES-10 (I-3) -- the pair's purse: the stage pool's $05C6 on a Solbrain
+## stage, less what a panel has put on the tab ($56); `wallet` elsewhere.
+func purse() -> int:
+	if host_sol != null:
+		return maxi(0, ((host_sol.hero_bonus - host_sol.z56) & 0xFFFF))
+	return wallet
+
+
+func set_purse(v: int) -> void:
+	v = clampi(v, 0, 0xFFFF)
+	if host_sol != null:
+		host_sol.hero_bonus = v
+		host_sol.z56 = 0
+	else:
+		wallet = v
+
+
+func add_points(n: int) -> void:
+	if host_sol != null:
+		host_sol.hero_bonus = mini(0xFFFF, host_sol.hero_bonus + n)
+	else:
+		wallet = mini(0xFFFF, wallet + n)
+
+
+## Health given between two sweeps has to reach the mirror the level reads
+## him through as well, or the next `_harvest` would take it for a blow and
+## take it straight back off him.
+func refresh_mirror(i: int) -> void:
+	if gone[i]:
+		return
+	if game == SOL and guest_sol[i] != null:
+		guest_sol[i].suit = _health_sol(i)
+	elif game == PB2 and guest_row[i] != null:
+		guest_row[i][Pb2Objects.F_LIFE] = _health_pb2(i)
+
+
+## RULES-10 -- table 4.3: the suit panel fills a Solbrain's energy as well.
+func _panel_bought(which: int, i: int) -> void:
+	if gear == null or which != SolPanels.SUIT:
+		return
+	var st: Pb2Status = gear.st[i]
+	st.energy = int(st.cfg["cap_energy"])
+
+
+## RULES-10 (I-3, GAP-03) -- a Power Blade hero ducking on a Solbrain panel.
+## $9CA0's own walk -- the tile under his feet against the stage's four,
+## nothing while the stage owes a row or a column -- in his own crouch.  What
+## it buys is table 4.3's: the shield takes his next three blows (GAP-81), the
+## suit fills his health and his bar, and the try is not sold until the pair
+## has lives to give it to (GAP-82).  The price comes off the pair's purse
+## the cartridge's way, onto the tab ($9E4F).
+func _nova_panel(i: int) -> void:
+	if gear == null or host_sol == null or who[i] != PB2 or gone[i]:
+		return
+	if pb2[i].sub != Pb2Player.SUB_CROUCH:
+		return
+	if host_sol.row_due != 0 or host_sol.col_due != 0:
+		return
+	var w: Vector2i = world_of(i)
+	var tile: int = solv.metatile_at(w.x, w.y + PANEL_PROBE)
+	if tile <= 0:
+		return
+	tile &= 0xFE
+	var row: Array = SolPanels.tiles(stage)
+	var which := -1
+	for k in range(3):
+		if tile == int(row[k]):
+			which = k
+	if which < 0 and tile == int(row[3]):
+		which = SolPanels.gift(stage)
+	if which < 0 or which == SolPanels.TRY:
+		return
+	var price: int = SolPanels.cost(which)
+	if purse() < price:
+		return
+	var st: Pb2Status = gear.st[i]
+	var body: PackedByteArray = things[i].slots[0]
+	if which == SolPanels.SHIELD:
+		var full: int = SolPanels.one("shield_full")
+		if shield_left[i] >= full:
+			return
+		shield_left[i] = full
+		_tell(i, "SH")
+	else:
+		var cap_life: int = int(st.cfg["cap_life"])
+		var cap: int = int(st.cfg["cap_energy"])
+		if body[Pb2Objects.F_LIFE] >= cap_life and st.energy >= cap:
+			return
+		body[Pb2Objects.F_LIFE] = cap_life
+		st.life = cap_life
+		st.energy = cap
+		refresh_mirror(i)
+		_tell(i, "HP")
+	SolSound.want_noise = SolPanels.one("noise_done")   # $9DD7
+	host_sol.z56 = (host_sol.z56 + price) & 0xFF        # $9E4F
+	# $9E6D -- the panel is used up under his feet, as under Solbrain's.
+	var sx: int = (w.x << 4) & 0xFFFF
+	var sy: int = ((w.y + PANEL_PROBE - SolPlayer.FOOT_DY / 16) << 4) & 0xFFFF
+	var below: int = sy + 0x0100
+	host_sol.break_panel(sx & 0xFE00, below)
+	host_sol.break_panel((sx & 0xFF00) | 0x0100, below)
+	host_sol.hatch_up((sx & 0xFE00) | 0x0100, sy & 0xFF00,
+			SolPanels.one("spawn"))
 
 
 ## Э5.4 -- a blow struck in one game's numbers, said in the other's.

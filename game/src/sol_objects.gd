@@ -271,6 +271,16 @@ var hero: SolPlayer = null
 var stage_pool: SolObjects = null
 
 
+## RULES-9 (I-1, I-2) -- PB3 only: a guest of the stage touched something to
+## pick up.  Called as `pick_hook.call(hero, slot, kind)` with the `SolPlayer`
+## the touch was read through and the low three bits of $60; true means the
+## pair gave the thing out itself and $8266 does nothing more.  Left empty --
+## and for the stage's own hero always -- it is the cartridge unchanged.
+var pick_hook: Callable = Callable()
+## The stage's own hero while `touch` has a guest laid in his place.
+var _own_hero: SolPlayer = null
+
+
 ## Where things the stage gives up are put.
 func stage_side() -> SolObjects:
 	return stage_pool if stage_pool != null else self
@@ -1493,6 +1503,7 @@ func touch(s: int) -> void:
 		over.append(g)
 	if not over.is_empty():
 		var was: SolPlayer = hero
+		_own_hero = was
 		var was_box: Array = [hero_box_flags, hero_bx, hero_by,
 				hero_bw, hero_bh]
 		for g in over:
@@ -1505,6 +1516,7 @@ func touch(s: int) -> void:
 			hero_bh = int(box[4])
 			_lay(s)
 		hero = was
+		_own_hero = null
 		hero_box_flags = int(was_box[0])
 		hero_bx = int(was_box[1])
 		hero_by = int(was_box[2])
@@ -2335,6 +2347,9 @@ func _pick_up(s: int) -> void:
 	# is left at matters only for $82AE, $82B4 and $8336 -- and none of the
 	# three touches it.
 	z_c = 1
+	if _own_hero != null and hero != _own_hero and pick_hook.is_valid() \
+			and bool(pick_hook.call(hero, s, z60 & 0x07)):
+		return
 	match z60 & 0x07:
 		0x01: _worth(s, 0x05)           # $827E
 		0x02: _worth(s, 0x14)           # $8299

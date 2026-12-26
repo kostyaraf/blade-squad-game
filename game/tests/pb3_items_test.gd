@@ -124,7 +124,8 @@ func panel_sells_the_shield() -> void:
 						400 if i == buyer else (415 if kinds[i] == 0 else 416)))
 			var s := stand(63, 1, 0, kinds, spots)
 			var hero: SolPlayer = s.two.sol[buyer]
-			hero.pool.hero_bonus = 20
+			# RULES-10 -- the purse is the stage pool's, whoever buys.
+			hero.pool.stage_side().hero_bonus = 20
 			var pads := []
 			for i in kinds:
 				pads.append(0)
@@ -137,8 +138,9 @@ func panel_sells_the_shield() -> void:
 			for t in range(20):
 				s.advance(s.tick, p)
 			check(hero.shield == SolPanels.one("shield_full"), tag + ": shield bought (%d)" % hero.shield)
-			check(hero.pool.hero_bonus - hero.pool.z56 == 10 or hero.pool.hero_bonus == 10,
-					tag + ": ten paid (%d, tab %d)" % [hero.pool.hero_bonus, hero.pool.z56])
+			var purse: SolObjects = hero.pool.stage_side()
+			check(purse.hero_bonus - purse.z56 == 10 or purse.hero_bonus == 10,
+					tag + ": ten paid (%d, tab %d)" % [purse.hero_bonus, purse.z56])
 			s.leave()
 
 
@@ -158,7 +160,8 @@ func panel_waits_for_the_stage() -> void:
 							400 if i == buyer else (415 if kinds[i] == 0 else 416)))
 				var s := stand(63, 1, 0, kinds, spots)
 				var hero: SolPlayer = s.two.sol[buyer]
-				hero.pool.hero_bonus = 20
+				# RULES-10 -- the purse is the stage pool's, whoever buys.
+				hero.pool.stage_side().hero_bonus = 20
 				var pads := []
 				for i in kinds:
 					pads.append(0)
@@ -172,11 +175,11 @@ func panel_waits_for_the_stage() -> void:
 					stage.row_due = 1
 				else:
 					stage.col_due = 1
-				var tab: int = hero.pool.z56
+				var tab: int = stage.z56
 				for t in range(4):
 					hero._panels(Pad.DOWN)
 				check(hero.shield == 0, tag + ": nothing bought while owed (%d)" % hero.shield)
-				check(hero.pool.z56 == tab, tag + ": nothing paid while owed")
+				check(stage.z56 == tab, tag + ": nothing paid while owed")
 				stage.row_due = 0
 				stage.col_due = 0
 				hero._panels(Pad.DOWN)

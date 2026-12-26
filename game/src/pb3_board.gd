@@ -157,4 +157,10 @@ func show_bar(gear: Pb3Gear, pair: Pb3Pair = null) -> void:
 			say += " SUIT %d" % s.suit
 		if gear.menu_open(i):
 			say += "*"
+		# RULES-9 (I-4) -- what the last thing of the other game gave him.
+		if pair != null and i < pair.note.size() and int(pair.note[i][1]) > 0:
+			say += " +" + String(pair.note[i][0])
+	# RULES-10 (I-3) -- the pair's one purse.
+	if pair != null:
+		say += "   $%d" % pair.purse()
 	_strip.text = say
