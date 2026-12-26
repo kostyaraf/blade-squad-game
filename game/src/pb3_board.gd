@@ -151,7 +151,8 @@ func show_bar(gear: Pb3Gear, pair: Pb3Pair = null) -> void:
 		var bar: Pb2Status = gear.st[i] as Pb2Status
 		say += " EN %02d T%d" % [bar.energy, bar.tanks]
 		if gear.who[i] == SOL:
-			say += " GUN %d" % gear.gun[i]
+			say += (" GUN %d" % gear.gun[i]) if gear.gun[i] != 0 \
+					else " GUN OFF"
 		else:
 			var s: Pb2Status = gear.st[i] as Pb2Status
 			say += " SUIT %d" % s.suit
