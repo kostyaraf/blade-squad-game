@@ -141,5 +141,13 @@ static func _val(v: Variant, memo: Dictionary) -> Variant:
 		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_STRING_ARRAY, \
 		TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_COLOR_ARRAY, \
 		TYPE_PACKED_VECTOR4_ARRAY:
-			return v.duplicate()
+			# QAI-17 -- packed arrays are shared by reference too (a PB2
+			# guest's mirror row sits in `guest_row[i]` and in `guest_at[i][0]`).
+			var key := _key(v)
+			var seen: Variant = _seen(v, key, memo)
+			if seen != null:
+				return seen
+			var w: Variant = v.duplicate()
+			_keep(v, w, key, memo)
+			return w
 	return v
