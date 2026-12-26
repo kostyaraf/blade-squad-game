@@ -9,12 +9,26 @@ extends SceneTree
 ## five times as fast and his best jump from the floor stopped short of the
 ## ledge.
 
-func _area() -> int:
+func _area(name: String = "p1.2") -> int:
 	var recs: Array = Pb3List.records()
 	for k in range(recs.size()):
-		if Pb3List.say(recs[k]) == "p1.2":
+		if Pb3List.say(recs[k]) == name:
 			return k
 	return -1
+
+## RULES-5a: the same plan from the room's own walk-on, nobody placed.
+func _walk_on(kind: int, name: String, plan: Array) -> Dictionary:
+	var s := Pb3Session.new([kind])
+	s.at = _area(name)
+	s.enter()
+	var seen: Array = [s.two.world_of(0)]
+	for m in plan:
+		for _n in range(m[0]):
+			var ev: String = s.advance(s.tick, [m[1]])
+			if ev != "playing":
+				return {"ev": ev, "seen": seen}
+			seen.append(s.two.world_of(0))
+	return {"ev": "playing", "seen": seen}
 
 ## Puts one hero (0 Nova, 1 Solbrain) at `at` and plays [[ticks, pad], ...];
 ## answers his feet after every tick, and how it ended.
@@ -66,6 +80,17 @@ func _initialize() -> void:
 	if dd <= 0 or absi(wd * 2 - dd) > 3:
 		print("FAIL: walking in water: ", wd, " against ", dd, " dry")
 		failed += 1
+	# 4. RULES-5a, p1.4: from the walk-on block (water to his waist, the
+	#    ceiling ending one pixel to his left) A and left together.  Nova
+	#    rises out of the water to line 43; he went no higher than 95 while
+	#    the whole width of his chest was asked going up.
+	var plan := [[60, 0], [40, 0x82]]
+	var n14: int = _top(_walk_on(0, "p1.4", plan)["seen"], 60)
+	var s14r: Dictionary = _walk_on(1, "p1.4", plan)
+	var s14: int = _top(s14r["seen"], 60)
+	if s14r["ev"] != "playing" or s14 > n14 + 8:
+		print("FAIL: p1.4 walk-on jump: Solbrain to line ", s14, ", Nova ", n14)
+		failed += 1
 	print("pb3_sol_pb2_water: ", failed, " failed (sank ", sf, "/", nf,
-			", rose to ", top, ", walked ", wd, "/", dd, ")")
+			", rose to ", top, ", walked ", wd, "/", dd, ", p1.4 jump ", s14, "/", n14, ")")
 	quit(1 if failed > 0 else 0)
