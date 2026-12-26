@@ -441,7 +441,7 @@
 | 14 | Враги целятся в ближайшего (C-3) | S–M | `pb3_pair.gd`, `pb2_objects.gd`, `sol_objects.gd` |
 | 15 | Пушка на энергии, ручное включение, без уничтожения (W-2) | M | `pb3_gear.gd`, `sol_sat.gd`, `pb3_menu.gd` |
 | 16 | Супер-заряд по кнопке (W-3) | M | `pb3_gear.gd`, `sol_player.gd` |
-| 17 | Волна кулака и её усиление капсулами PB2 (W-1) | L | `sol_player.gd`, `sol_shots.gd`, анимация (скил `pb3-pixel-animation`) |
+| 17 | Волна кулака и её усиление капсулами PB2 (W-1, GAP-90) — **сделано, RULES-17** | L | `sol_player.gd`, `sol_shots.gd`, анимация (скил `pb3-pixel-animation`) |
 | 18 | Подкат Солбрайна на его уровнях (W-6) | S | `pb3_pair.gd` |
 | 19 | Перенести ответы в реестр GAP и спецификацию | S | `docs/pb3-gameplay-questions.md`, `docs/ver3_spec.md` |
 
@@ -468,6 +468,7 @@
 | GAP-14 | C-1 |
 | GAP-15 | C-2 |
 | GAP-16 | C-3 |
+| GAP-90 | W-1, 4.2 |
 | GAP-17 (экран) | закрыт |
 | GAP-17 (лифт) → GAP-19 | M-7 |
 | GAP-18, REV-04 | T-4 |

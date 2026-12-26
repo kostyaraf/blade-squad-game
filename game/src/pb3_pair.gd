@@ -221,6 +221,25 @@ var shield_left: Array[int] = []
 ## RULES-9 (I-4) -- what the last foreign pickup gave each player and how many
 ## more pictures it is shown over him: `[word, pictures]`.
 var note: Array = []
+## RULES-17 (W-1, принято по рекомендации; GAP-90) -- the wave of Solbrain's
+## fist, a PB3 rule that exists only on a Power Blade level: every strike of
+## his fist ($B862) also sends a wave flying straight ahead.  Half a screen at
+## level nought, damage one, never more than two of his own on the screen
+## (section 4.2 of `docs/pb3-merge-design.md`); the three blade capsules raise
+## the level (`Pb3Gear.wave`), and each level reaches a quarter screen-half
+## further and, from level two, strikes for two and is the bigger picture.
+## On a Solbrain stage his fist is the cartridge's and nothing flies.
+const WAVE_MAX := 2
+const WAVE_SPEED := 0x40                    # four pixels a picture, sixteenths
+const WAVE_RANGE := [128, 160, 192, 224]    # pixels, by level
+const WAVE_POWER := [1, 1, 2, 2]
+const WAVE_REACH := [0x00, 0x00, 0x80, 0x80]    # sixteenths, like $84B0's growth
+## Per player, the waves he has in the air: `[x, y, step, pictures left, level]`
+## in his own pool's numbers (the level, in sixteenths); pictures left below
+## nought is a wave spent on a thing.
+var waves: Array = []
+## How many waves each player has sent; nothing in the game reads it.
+var waves_sent: Array[int] = []
 
 
 ## Break RefCounted cycles when the session leaves an area. The callbacks
@@ -293,6 +312,8 @@ func _init(from: int, st: int, ar: int, kinds: Array) -> void:
 		last_pad.append(0)
 		arms.append([])
 		arms_from.append([])
+		waves.append([])
+		waves_sent.append(0)
 		shoved.append(Vector2i.ZERO)
 		was_at.append(Vector2i.ZERO)
 		gone.append(false)
@@ -1726,12 +1747,67 @@ func _arms_turn_sol(i: int, pad: int) -> void:
 	SolTurn.hero_into(pool, h)
 	# $B862 -- one step of a handful of his animations strikes, and what it
 	# strikes with goes into slot fifteen.
+	var struck := false
 	if h.punch >= 0:
 		SolSat.strike(pool, h.punch, h.punch_x, h.punch_y)
 		h.punch = -1
+		struck = true
 	SolSat.letters(pool)                # $923B
 	SolWeapon.step(pool)                # $B168
 	SolSat.step(pool)                   # $9156
+	if live_session and game == PB2:
+		if struck:
+			_wave_born(i, pool, h)
+		_waves_step(i, pool)
+
+
+## RULES-17 -- a strike of his fist sends a wave from where the fist landed
+## (slot fifteen, just placed by $B881), straight ahead, unless two of his are
+## already flying.
+func _wave_born(i: int, pool: SolObjects, h: SolPlayer) -> void:
+	var w: Array = waves[i]
+	if w.size() >= WAVE_MAX:
+		return
+	var lv: int = 0
+	if gear != null and i < gear.wave.size():
+		lv = clampi(gear.wave[i], 0, Pb3Gear.WAVE_CAP)
+	var step: int = -WAVE_SPEED if h.face_left else WAVE_SPEED
+	var life: int = (int(WAVE_RANGE[lv]) << 4) / WAVE_SPEED
+	w.append([pool.x[SolSat.LAST], pool.y[SolSat.LAST], step, life, lv])
+	waves_sent[i] += 1
+
+
+## RULES-17 -- one picture of his waves: on by one step, gone at the end of
+## its reach, at a wall, or off the screen; what is left is written down to be
+## drawn the way what he throws is (`SolObjects.w_drew`).
+func _waves_step(i: int, pool: SolObjects) -> void:
+	var w: Array = waves[i]
+	var keep: Array = []
+	for e in w:
+		if int(e[3]) < 0:
+			continue                    # spent on a thing last picture
+		e[0] = (int(e[0]) + int(e[2])) & 0xFFFF
+		e[3] = int(e[3]) - 1
+		if int(e[3]) < 0:
+			continue                    # the end of its reach
+		var sx: int = ((int(e[0]) >> 4) & 0xFFFF) - view_x()
+		if sx < -32 or sx > 0x11F:          # two tiles past either edge
+			continue
+		if (pool.probe_point(int(e[0]), int(e[1])) & 0x80) != 0:
+			continue
+		pool.carry = 0
+		keep.append(e)
+		if not pool.w_keep:
+			continue
+		if int(e[4]) >= 2:
+			var t: int = 0x51 if (pool.clock & 0x02) != 0 else 0x53
+			var a: int = 0x01 if t == 0x51 else 0x02
+			pool.w_drew.append([(int(e[0]) - 0x80) & 0xFFFF, int(e[1]), t, t,
+					a, a | 0xC0])
+		else:
+			pool.w_drew.append([int(e[0]), int(e[1]), 0x55, -1,
+					0x41 if (pool.clock & 0x04) != 0 else 0x01, 0])
+	waves[i] = keep
 
 
 ## What he is carrying, written out fresh into the list the level's pool is
@@ -1806,6 +1882,18 @@ func _arms_of_sol(i: int, out: Array, from: Array) -> void:
 		var reach: int = 0x100 if (k == 0x0D or k == 0x0E) else 0x80
 		out.append(_arm_from_sol(pool.x[k], pool.y[k], reach, n))
 		from.append([1, k])
+	# RULES-17 -- and his waves last, so that a thing his fist and a wave both
+	# reach in one picture takes the fist's blow and not the wave's: the first
+	# blow a thing takes leaves it ringing ($B5D8) and the rest miss.
+	var wv: Array = waves[i]
+	for k in range(wv.size()):
+		var e: Array = wv[k]
+		if int(e[3]) < 0:
+			continue
+		var lv: int = int(e[4])
+		out.append(_arm_from_sol(int(e[0]), int(e[1]), int(WAVE_REACH[lv]),
+				int(WAVE_POWER[lv])))
+		from.append([3, k])             # RULES-17 -- a wave of his fist
 
 
 ## A place of a Power Blade pool -- the screen, in whole pixels -- said in the
@@ -1837,6 +1925,12 @@ func _arm_spent(j: int, cost: int, i: int) -> void:
 		return
 	var src: Array = arms_from[i][j]
 	if int(src[0]) == 2:
+		return
+	if int(src[0]) == 3:
+		# RULES-17 -- a wave is spent on the first thing it reaches.
+		var wv: Array = waves[i]
+		if int(src[1]) < wv.size():
+			wv[int(src[1])][3] = -1
 		return
 	var k: int = int(src[1])
 	if int(src[0]) == 0:
