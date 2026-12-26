@@ -5,7 +5,7 @@ extends SceneTree
 ## Args: --replay=<prefix> --out=<file> --wp="x,y,r;x,y,r;door"
 ##   --chunk=8 --beam=24 --iters=300 --acts=- ,L,R,AL,AR,A,BL,BR,...
 ##   --hurt=400 (score per point of life lost) --kill=0 --hero=0
-const C := preload("res://../work/qa/nova-pb2c/qa_clone.gd")
+const C := preload("res://tests/qa_clone.gd")
 const BITS := {"A": 0x80, "B": 0x40, "s": 0x20, "S": 0x10, "U": 0x08, "D": 0x04, "L": 0x02, "R": 0x01, "-": 0}
 
 var args := {}
