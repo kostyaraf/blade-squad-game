@@ -71,6 +71,22 @@ static func put(snap: Array) -> void:
 			var nv = _merge(cur, props[name])
 			if typeof(nv) != typeof(cur) or not is_same(nv, cur):
 				o.set(name, nv)
+	_realias(snap[0][0])
+
+## The pair hands each guest hero's arm list to the host as `guest_arms`
+## entries ([arms[i], callable bound to i]) and the two must stay the very same
+## array; restoring by value would leave the host with a stale copy.
+static func _realias(root: Object) -> void:
+	var two = root.get("two")
+	if two == null or not ("arms" in two):
+		return
+	for host in [two.host_pb2, two.host_sol]:
+		if host == null:
+			continue
+		for g in host.guest_arms:
+			var b: Array = g[1].get_bound_arguments()
+			if not b.is_empty() and int(b[0]) < two.arms.size():
+				g[0] = two.arms[int(b[0])]
 
 ## Write saved into cur, keeping the identity of containers and packed arrays
 ## (the game aliases rows between objects).  Returns the value to store.
