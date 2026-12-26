@@ -131,7 +131,7 @@ func show_message(text: String) -> void:
 ## And the one bar of a record being played: what the two of them are spending
 ## and what each of them is holding.  The level's own picture is behind it, so
 ## health is shown separately from the shared equipment energy.
-func show_bar(gear: Pb3Gear, pair: Pb3Pair = null) -> void:
+func show_bar(gear: Pb3Gear, pair: Pb3Pair = null, lives: int = -1) -> void:
 	for row in _rows:
 		(row as Label).visible = false
 	_hint.visible = false
@@ -163,4 +163,8 @@ func show_bar(gear: Pb3Gear, pair: Pb3Pair = null) -> void:
 	# RULES-10 (I-3) -- the pair's one purse.
 	if pair != null:
 		say += "   $%d" % pair.purse()
+	# RULES-13 (C-1) -- the pair's one count of lives left besides the ones
+	# being played, as both cartridges show theirs.
+	if lives >= 0:
+		say += "  L%d" % lives
 	_strip.text = say

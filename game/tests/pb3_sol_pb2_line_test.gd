@@ -13,6 +13,7 @@ func walk(wait: int, ticks: int) -> Pb3Session:
 	var s := Pb3Session.new([1])
 	s.at = 7
 	s.enter()
+	s.lives = 0  # RULES-13: no spare life, so the death ends the run
 	for t in range(ticks):
 		if s.two == null or s.advance(s.tick, [0 if t < wait else 1]) != "playing":
 			break
@@ -22,6 +23,7 @@ func room(entry: int) -> Pb2AsSol:
 	var s := Pb3Session.new([1])
 	s.at = entry
 	s.enter()
+	s.lives = 0  # RULES-13: no spare life, so the death ends the run
 	s.advance(s.tick, [0])
 	return s.two.solv as Pb2AsSol
 

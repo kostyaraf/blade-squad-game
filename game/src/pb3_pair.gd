@@ -238,6 +238,11 @@ var wallet := 0
 ## RULES-10 (GAP-81) -- blows a Power Blade hero's panel shield still takes
 ## for him on a Solbrain stage, as Solbrain's own shield counts them ($05C8).
 var shield_left: Array[int] = []
+## RULES-13 (C-1) -- lives won this picture: a try panel bought by anybody
+## ($9E30 for Solbrain, `_nova_panel` for Nova) or a Power Blade boss's
+## extra life ($88BA, `Pb3Session.advance`).  The session takes them into the
+## pair's one count and puts this back to nought.
+var lives_won := 0
 ## RULES-9 (I-4) -- what the last foreign pickup gave each player and how many
 ## more pictures it is shown over him: `[word, pictures]`.
 var note: Array = []
@@ -2186,6 +2191,102 @@ func alive() -> bool:
 	return false
 
 
+## RULES-13 -- a whole health in a hero's own scale: sixteen for Power Blade
+## ($D05D, `cap_life`), eight for Solbrain ($9E05, the whole suit).
+func full_health(i: int) -> int:
+	if who[i] == SOL:
+		return SolPanels.one("suit_full")
+	return int((gear.st[i] as Pb2Status).cfg["cap_life"])
+
+
+## RULES-13 -- his health set, and the mirror the level reads him through
+## with it, so the next sweep does not take the change for a blow.
+func set_health(i: int, hp: int) -> void:
+	if who[i] == SOL:
+		sol[i].suit = hp
+	else:
+		things[i].slots[0][Pb2Objects.F_LIFE] = hp
+	refresh_mirror(i)
+
+
+## RULES-13 (C-1) -- whether player `i` stands where a fallen partner may be
+## put beside him: alive, on his feet and not held by a script.
+func can_take_back(i: int) -> bool:
+	return not gone[i] and _pb2_gate_ready(i)
+
+
+## RULES-13 (C-1) -- a fallen player comes back, feet where his partner's
+## are, with `hp` in his own scale.  Neither cartridge has a second hero to
+## come back beside; the rule is docs/pb3-merge-design.md 4.6.  He is stood
+## up the way `begin` stands a hero (`place_at`) and everything his dying
+## left on him is put back to standing.
+func revive(i: int, mate: int, hp: int) -> void:
+	var spot: Vector2i = world_of(mate)
+	# Solbrain's feet lie on the support pixel, Nova rests one above it
+	# (`Pb3List.entry_spots`).
+	if who[i] == PB2 and who[mate] == SOL:
+		spot.y -= 1
+	elif who[i] == SOL and who[mate] == PB2:
+		spot.y += 1
+	gone[i] = false
+	in_mud[i] = false
+	climbers.erase(i)
+	if who[i] == SOL:
+		var p: SolPlayer = sol[i]
+		place_at(i, spot)
+		p.hurt = 0
+		p.burst = 0
+		p.shield = 0
+		p.scripted = 0
+		p.face_left = sol[mate].face_left if who[mate] == SOL \
+				else pb2[mate].face_left
+		p._pose(0x00)
+		if i == host and turn_sol != null:
+			turn_sol.hero = p
+			host_sol.hero = p
+			turn_sol.script_proxy = false
+	else:
+		var q: Pb2Player = pb2[i]
+		q.dead = false
+		q.state = 0
+		q.sub = Pb2Player.SUB_GROUND
+		q.pose = Pb2Player.POSE_STAND
+		q.vx = 0
+		q.vy = 0
+		q.dx = 0
+		q.dy = 0
+		q.fall = 0
+		q.cling = 0
+		q.anim_id = 1
+		q.anim_i = 0
+		q.anim_t = 0
+		q.face_left = sol[mate].face_left if who[mate] == SOL \
+				else pb2[mate].face_left
+		place_at(i, spot)
+		var row: PackedByteArray = things[i].slots[0]
+		row[Pb2Objects.F_TYPE] = 1
+		row[Pb2Objects.F_STUN] = 0
+		if i == host and turn_pb2 != null:
+			turn_pb2._mirror_hero()
+	set_health(i, hp)
+	_mirror_them()
+
+
+## RULES-13 (GAP-110) -- a player who fell before the door and has no life to
+## come back with is kept out of the room the door raised: he is left the way
+## dying leaves him ($049A nought, Solbrain's last state $0E), which every
+## part of the pair already reads as gone.
+func knock_out(i: int) -> void:
+	gone[i] = true
+	if who[i] == SOL:
+		sol[i].suit = 0
+		sol[i].state = 0x0E
+	else:
+		things[i].slots[0][Pb2Objects.F_LIFE] = 0
+		pb2[i].dead = true
+	_mirror_them()
+
+
 ## The view of a screen that has two heroes on it.
 ##
 ## Neither cartridge has this problem: each view belongs to one hero and goes
@@ -2611,6 +2712,10 @@ func refresh_mirror(i: int) -> void:
 
 ## RULES-10 -- table 4.3: the suit panel fills a Solbrain's energy as well.
 func _panel_bought(which: int, i: int) -> void:
+	if which == SolPanels.TRY:
+		lives_won += 1                          # RULES-13 -- the pair's
+		_tell(i, "1UP")
+		return
 	if gear == null or which != SolPanels.SUIT:
 		return
 	var st: Pb2Status = gear.st[i]
@@ -2621,8 +2726,8 @@ func _panel_bought(which: int, i: int) -> void:
 ## $9CA0's own walk -- the tile under his feet against the stage's four,
 ## nothing while the stage owes a row or a column -- in his own crouch.  What
 ## it buys is table 4.3's: the shield takes his next three blows (GAP-81), the
-## suit fills his health and his bar, and the try is not sold until the pair
-## has lives to give it to (GAP-82).  The price comes off the pair's purse
+## suit fills his health and his bar, and the try gives the pair a life
+## (RULES-13; GAP-82 held it back until the pair had lives).  The price comes off the pair's purse
 ## the cartridge's way, onto the tab ($9E4F).
 func _nova_panel(i: int) -> void:
 	if gear == null or host_sol == null or who[i] != PB2 or gone[i]:
@@ -2643,14 +2748,21 @@ func _nova_panel(i: int) -> void:
 			which = k
 	if which < 0 and tile == int(row[3]):
 		which = SolPanels.gift(stage)
-	if which < 0 or which == SolPanels.TRY:
+	if which < 0:
 		return
 	var price: int = SolPanels.cost(which)
 	if purse() < price:
 		return
 	var st: Pb2Status = gear.st[i]
 	var body: PackedByteArray = things[i].slots[0]
-	if which == SolPanels.SHIELD:
+	var noise: int = SolPanels.one("noise_done")         # $9DD7
+	if which == SolPanels.TRY:
+		# RULES-13 (GAP-82 closed) -- a life for the pair, as $9E30 gives
+		# Solbrain one ($071C + 1), with its own noise ($9E40).
+		lives_won += 1
+		noise = SolPanels.one("noise_try")
+		_tell(i, "1UP")
+	elif which == SolPanels.SHIELD:
 		var full: int = SolPanels.one("shield_full")
 		if shield_left[i] >= full:
 			return
@@ -2666,7 +2778,7 @@ func _nova_panel(i: int) -> void:
 		st.energy = cap
 		refresh_mirror(i)
 		_tell(i, "HP")
-	SolSound.want_noise = SolPanels.one("noise_done")   # $9DD7
+	SolSound.want_noise = noise
 	host_sol.z56 = (host_sol.z56 + price) & 0xFF        # $9E4F
 	# $9E6D -- the panel is used up under his feet, as under Solbrain's.
 	var sx: int = (w.x << 4) & 0xFFFF

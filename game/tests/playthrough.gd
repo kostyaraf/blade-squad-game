@@ -72,12 +72,12 @@ func poll() -> void:
 			if not waiting or consumed > int(part[0])+300: remaining -= 1
 			if event != "playing":
 				replay.events.append({"tick":session.tick,"event":event,"entry":session.at,"message":session.message})
-				if event == "changed":
+				if event == "changed" or event == "respawn":
 					app._pb3_enter()
 			trace.append(status())
 			if session.two != null:
 				app.pb3_draw.after_step(app.pb3_gear)
-				app.pb3_board.show_bar(app.pb3_gear, session.two)
+				app.pb3_board.show_bar(app.pb3_gear, session.two, session.lives)
 				app._pb3_show()
 			# Render every simulated frame; waits are not game ticks.
 			if not cmd.get("fast", false) or session.tick % 30 == 0:
@@ -86,7 +86,7 @@ func poll() -> void:
 			replay.steps.append([consumed] + words)
 	if session != null and session.two != null:
 		app.pb3_draw.after_step(app.pb3_gear)
-		app.pb3_board.show_bar(app.pb3_gear, session.two)
+		app.pb3_board.show_bar(app.pb3_gear, session.two, session.lives)
 		app._pb3_show()
 	await process_frame
 	RenderingServer.force_draw()

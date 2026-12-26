@@ -131,12 +131,15 @@ func deaths() -> void:
 	var expected := Pb2Sprites.build(without_hero, 0, blank)
 	check(draw.oam == expected, "dead Nova contributes no sprites to the host table")
 	s.two.sol[1].state = 0x0E
+	# RULES-13 -- with the pair's lives spent (pb3_lives_test has the rest).
+	s.lives = 0
 	check(s.resolve() == "list" and s.two == null, "team death exits")
 	check(s.enter() and s.two.alive(), "retry restores players")
 	s = session([1], 63)
 	s.two.sol[0].suit = 0
 	check(s.resolve() == "playing", "unarmoured Solbrain is alive")
 	s.two.sol[0].state = 0x0E
+	s.lives = 0
 	check(s.resolve() == "list", "solo death exits")
 	s = session([1, 0], 63)
 	s.two.sol[0].state = 0x0E

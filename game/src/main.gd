@@ -5556,7 +5556,7 @@ func _step_pb3() -> void:
 		if event == "list":
 			_pb3_leave()
 			return
-		if event == "changed":
+		if event == "changed" or event == "respawn":
 			_pb3_enter()
 			return
 	else:
@@ -5565,7 +5565,7 @@ func _step_pb3() -> void:
 	pb3_draw.after_step(pb3_gear)
 	if pb3_extra != null:
 		pb3_extra.after_step(pb3_gear)
-	pb3_board.show_bar(pb3_gear, pb3.two)
+	pb3_board.show_bar(pb3_gear, pb3.two, pb3_session.lives if pb3_session != null else -1)
 
 
 func _step_pb3_setup() -> void:
@@ -5628,7 +5628,7 @@ func _pb3_enter() -> void:
 	if two.host < 0 and two.who.size() == 2:
 		pb3_extra = Pb3Draw.new(two, 1)
 		pb3_extra.after_step(pb3_gear)
-	pb3_board.show_bar(pb3_gear, pb3.two)
+	pb3_board.show_bar(pb3_gear, pb3.two, pb3_session.lives if pb3_session != null else -1)
 	_apply()
 
 
