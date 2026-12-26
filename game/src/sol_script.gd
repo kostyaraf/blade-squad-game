@@ -62,6 +62,10 @@ var owed := false
 var trail := PackedInt32Array()
 ## $9E73 can remove input even when the host runs several heroes.
 var controls_locked := false
+## $A026 ran this picture: the ending lifts the stage's hero up off the
+## screen ($9FC4 waits for his $83 to fall under $21).  PB3 asks it so that a
+## Power Blade hero is lifted with him (T-3, RULES-4).
+var lifting := false
 
 ## $BDCA -- the nine bytes of every kind of thing, in bank nine.
 const TEMPLATES := 0xBDCA
@@ -98,6 +102,7 @@ func w(lo: int, hi: int) -> int:
 func step() -> void:
 	cf = 0
 	controls_locked = false
+	lifting = false
 	var col: int = ((g(0x31) + 0x08) & 0xFF) >> 4          # $93B6
 	var room: int = (((g(0x33) + 0x08) & 0xF0) + col) & 0xFF
 	if room != g(0x05EB):                                  # $93CB
@@ -2066,6 +2071,7 @@ func _a008() -> void:
 ## $A026 -- what the last few steps all do first: he is held, the numbers the
 ## ending leans on are written, and he is lifted if he has fallen too low.
 func _a026() -> void:
+	lifting = true
 	_hold_hero()
 	p(0x06, 0x80)
 	p(0x04, 0x80)

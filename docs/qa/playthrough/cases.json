@@ -457,6 +457,9 @@
     "file": "s19-sol/replay.json"
   },
   {
+    "file": "s19-nova/replay.json"
+  },
+  {
     "file": "s6-sol/replay.json",
     "checkpoints": [
       {

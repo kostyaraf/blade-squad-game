@@ -203,6 +203,14 @@ var mud_box: Array = []
 ## `swim_frac` the sixteenths his own place cannot keep; `swim_was` what was
 ## put in him before his step: his rise, his hold and his gravity.  See
 ## `_water_before`.
+## T-3 (RULES-4) -- the ending's lift ($A026): the Solbrain hero it lifts
+## this picture and where he stood before it, or null.  See `_walk_sol`.
+var lift_actor: SolPlayer = null
+var lift_from := 0
+## And a Power Blade hero the lift has taken off the top of the screen: she
+## is not drawn and not stepped any more.  Her place is one byte of the
+## screen and would come round its foot.
+var lifted: Array[bool] = []
 var wet: Array[int] = []
 var swim_v: Array[int] = []
 var swim_frac: Array[int] = []
@@ -286,6 +294,7 @@ func _init(from: int, st: int, ar: int, kinds: Array) -> void:
 		gone.append(false)
 		in_mud.append(false)
 		mud_box.append([])
+		lifted.append(false)
 		wet.append(0)
 		swim_v.append(DRY)
 		swim_frac.append(0)
@@ -389,6 +398,7 @@ func world_of(i: int) -> Vector2i:
 
 ## Put him there, his feet on that pixel.
 func place_at(i: int, w: Vector2i) -> void:
+	lifted[i] = false
 	if who[i] == SOL:
 		var p: SolPlayer = sol[i]
 		p.place(w.x << 4, (_hero_y(w.y) - SolPlayer.FOOT_DY / 16) << 4)
@@ -868,6 +878,11 @@ func _stand_in() -> void:
 		return
 	if spare_sol == null:
 		spare_sol = SolPlayer.new(solv)
+	# T-3: while the ending lifts him ($A026) he is the one who rises, and the
+	# Power Blade hero follows him -- he is not put back under her.
+	if live_session and turn_sol.script_proxy and host_script.lifting \
+			and spare_sol.state == SolPlayer.ST_AIR:
+		return
 	if live_session:
 		spare_sol.pool = host_sol
 		turn_sol.hero = spare_sol
@@ -1002,6 +1017,8 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 		var held: int = int(pads[i])
 		var hit: int = held & ~last_pad[i]
 		last_pad[i] = held
+		if lift_actor != null or lifted[i]:
+			continue                        # T-3: `_lift_pb2` carries her
 		# $8BBE -- the break in the middle of the fifth stage takes the pad
 		# away from whoever the area's own hero is and holds it towards the
 		# left itself.  A guest is left his own pad: the break is a thing the
@@ -1021,6 +1038,8 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 				Pb2Turn.mirror(v, q)
 	if game == SOL:
 		ride_seen = host_sol.z75 if down.ride_line >= 0 else -1
+	if lift_actor != null:
+		_lift_pb2()
 	_drive_view()
 	_hold_them_in()
 	_mirror_them()
@@ -1200,6 +1219,35 @@ func _mud_after(i: int, before: Vector2i, pad: int) -> void:
 		h.vy = 0
 	if screen_of(i).y - 1 >= int(cfg["drown_y"]):
 		gone[i] = true
+
+
+## T-3 (RULES-4; GAP-NS2-01, принято по рекомендации А) -- the ending of
+## s19 lifts its hero off the top of the screen ($9FC4 -> $A026) and only
+## then fades.  No cartridge has a Power Blade hero there, so the rule is
+## PB3's: she goes up with the same lift -- her own step is not run, she
+## rises by exactly what the lifted Solbrain hero rose this picture, through
+## whatever is over her, in her rising picture.  The view slid since her last
+## step is taken off her as her own step would ($D34D).
+func _lift_pb2() -> void:
+	var dy: int = _signed16(lift_actor.y - lift_from) << 4
+	for i in range(who.size()):
+		if who[i] != PB2 or gone[i] or lifted[i]:
+			continue
+		var q: Pb2Player = pb2[i]
+		q.x -= q.shift << 8
+		q.y -= q.shift_y << 8
+		if (q.y + dy) >> 8 < HEAD:
+			# Her head is at the top of the screen: she has gone up out of it.
+			q.y = HEAD << 8
+			lifted[i] = true
+		else:
+			q.y += dy
+		q.vy = 0
+		q.vx = 0
+		q.state = 0x01
+		q.sub = Pb2Player.SUB_AIR
+		q._set_pose(Pb2Player.POSE_RISE)
+	lift_actor = null
 
 
 ## M-1 (RULES-5; принято по рекомендации А, `docs/pb3-merge-design.md`) --
@@ -1437,6 +1485,24 @@ func _walk_sol(hold: int) -> void:
 		pads_now.resize(who.size())
 		pads_now.fill(scripted)
 		_let_go_held()
+	lift_actor = null
+	if live_session and host_script.lifting:
+		# T-3 (GAP-NS2-01, принято по рекомендации А) -- the ending's lift
+		# ($9FC4 -> $A026) wrote a rise into the stage's hero and waits for
+		# him to leave the top of the screen.  With no Solbrain hero of the
+		# stage alive it is the stand-in who has it, and nobody steps him:
+		# he is stepped here, with the buttons the script handed him, by his
+		# own code, as the stage's hero would be.  Every Power Blade hero is
+		# then carried up by what he rose (`_lift_pb2`).
+		if turn_sol.script_proxy and spare_sol != null:
+			lift_actor = spare_sol
+			lift_from = spare_sol.y
+			spare_sol.suit = 8
+			spare_sol.step(host_script.g(0x06) | host_script.g(0x04))
+			spare_sol.suit = 0
+		elif host >= 0 and who[host] == SOL and not gone[host]:
+			lift_actor = sol[host]
+			lift_from = sol[host].y
 	_walk_them(false, 0, 0, hold)
 	pads_now = saved_pads
 	# $91C0 -- and the stage's own hero into the table, where the order has it,
