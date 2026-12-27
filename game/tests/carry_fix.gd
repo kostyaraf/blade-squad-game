@@ -1,0 +1,292 @@
+extends SceneTree
+## QA helper for RULES-1 (T-1): re-records an old playthrough chain whose
+## later rooms were recorded with full health.  Input only: it replays the
+## recorded pad words room by room and, where a room is no longer survived,
+## tries small changes of the pad words in that room (a wait, a held button,
+## a cut) until the room's own exit is reached again.  Never writes health,
+## position or map.  Branches from deep copies (qa_clone.gd); the result is
+## checked by a full replay from the entry before it is written.
+## Usage: godot --headless --path game -s res://tests/carry_fix.gd -- /abs/cfg.json
+## cfg: replay (folder name under docs/qa/playthrough), out (abs path),
+##      step, widths, max_evals, slack, respawn_ok (bool), deadline_s.
+const Clone = preload("res://tests/qa_clone.gd")
+var cfg: Dictionary
+var rec: Dictionary
+var heroes: Array = []
+var evals := 0
+var depth := 0
+var t0 := 0
+
+
+func _initialize() -> void:
+	cfg = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
+	t0 = Time.get_ticks_msec()
+	rec = JSON.parse_string(FileAccess.get_file_as_string(
+			"res://../docs/qa/playthrough/%s/replay.json" % cfg.replay))
+	Pb2Turn.exact_scan = bool(rec.get("exact_scan", false))
+	for h in rec.heroes:
+		heroes.append(int(h))
+	var pads: Array = []
+	for part in rec.steps:
+		var w: Array = []
+		for i in range(1, part.size()):
+			w.append(int(part[i]))
+		for _n in range(int(part[0])):
+			pads.append(w)
+	var starts: Array = [0]
+	var goals: Array = []
+	for e in rec.events:
+		if e.event == "changed":
+			starts.append(int(e.tick))
+			goals.append(e)
+		elif e.event == "list":
+			goals.append(e)
+	if goals.size() < starts.size():
+		goals.append(null) # chain ends inside its last room
+	var s := Pb3Session.new(heroes)
+	s.at = int(rec.entry)
+	s.enter()
+	var out: Array = []
+	var ok := true
+	for k in range(starts.size()):
+		var a: int = starts[k]
+		var b: int = starts[k + 1] if k + 1 < starts.size() else pads.size()
+		var seg: Array = pads.slice(a, b)
+		var goal = goals[k] if k < goals.size() else null
+		print("room %d: ticks %d..%d goal %s  t=%ds" % [k, a, b, str(goal), (Time.get_ticks_msec() - t0) / 1000])
+		var res: Dictionary = fix_room(s, seg, goal)
+		if res.is_empty():
+			print("RESULT FAIL room %d" % k)
+			ok = false
+			break
+		out.append_array(res.pads)
+		s = res.session
+		print("  room %d done by %s, %d ticks, health %s" % [k, res.how, res.pads.size(), str(health(s))])
+	if not ok:
+		quit(2)
+		return
+	# Full replay from the entry: the copies must not have drifted.
+	var check := Pb3Session.new(heroes)
+	check.at = int(rec.entry)
+	check.enter()
+	var events: Array = []
+	var played := 0
+	for w in out:
+		if check.two == null:
+			break
+		played += 1
+		var ev := check.advance(check.tick, w)
+		if ev != "playing":
+			events.append({"tick": check.tick, "entry": check.at, "event": ev, "message": check.message})
+	var last_goal = goals[goals.size() - 1]
+	var good: bool = played == out.size()
+	if last_goal != null:
+		var le: Dictionary = events[events.size() - 1] if not events.is_empty() else {}
+		good = good and not le.is_empty() and le.event == last_goal.event \
+				and int(le.entry) == int(last_goal.entry) and le.message == last_goal.message
+	for e in events:
+		if e.event == "respawn" and not bool(cfg.get("respawn_ok", false)):
+			good = false
+	print("verify: played %d of %d, events %s" % [played, out.size(), str(events)])
+	if not good:
+		print("RESULT FAIL verify")
+		quit(3)
+		return
+	var steps: Array = []
+	for w in out:
+		if not steps.is_empty() and steps[-1].slice(1) == w:
+			steps[-1][0] += 1
+		else:
+			steps.append([1] + w)
+	var new_rec: Dictionary = rec.duplicate(true)
+	new_rec.steps = steps
+	new_rec.events = events
+	var f := FileAccess.open(cfg.out, FileAccess.WRITE)
+	f.store_string(JSON.stringify(new_rec))
+	f.close()
+	print("RESULT OK %d ticks, %d evals, %ds" % [out.size(), evals, (Time.get_ticks_msec() - t0) / 1000])
+	quit(0)
+
+
+func health(s: Pb3Session) -> Array:
+	var h: Array = []
+	if s.two == null:
+		return h
+	for i in range(heroes.size()):
+		h.append(s.two.sol[i].suit if s.two.who[i] == Pb3Pair.SOL
+				else s.two.things[i].slots[0][Pb2Objects.F_LIFE])
+	return h
+
+
+func reached(ev: String, s: Pb3Session, goal) -> bool:
+	if goal == null:
+		return false
+	return ev == goal.event and s.at == int(goal.entry) and s.message == goal.message
+
+
+## Plays `seg` from `s` (a copy is made).  Returns {state: "exit"|"bad"|"open",
+## at: index of the picture where it ended, session, snaps: {index: copy}}.
+func play(s: Pb3Session, seg: Array, from: int, goal, snap_every: int, stop: int) -> Dictionary:
+	var snaps: Dictionary = {}
+	var slack: int = int(cfg.get("slack", 240))
+	var i := from
+	var first_down := -1
+	while true:
+		if snap_every > 0 and i % snap_every == 0:
+			snaps[i] = Clone.copy(s)
+		var w: Array = seg[i] if i < seg.size() else seg[seg.size() - 1]
+		if i >= seg.size() + slack or (goal == null and i >= seg.size()):
+			return {"state": "open" if goal != null else "exit", "at": i, "session": s,
+					"snaps": snaps, "down": first_down}
+		if stop >= 0 and i >= stop and first_down < 0:
+			return {"state": "far", "at": i, "session": s, "snaps": snaps, "down": -1}
+		var ev := s.advance(s.tick, w)
+		i += 1
+		if stop >= 0 and s.two != null and s.two.gone.has(true):
+			return {"state": "bad", "at": i, "session": s, "snaps": snaps, "down": i}
+		if ev == "respawn" or (ev == "list" and not reached(ev, s, goal)) or ev == "rejected":
+			return {"state": "bad", "at": i, "session": s, "snaps": snaps,
+					"down": first_down if first_down >= 0 else i, "event": ev}
+		if reached(ev, s, goal):
+			return {"state": "exit", "at": i, "session": s, "snaps": snaps, "down": first_down}
+		if ev == "changed":
+			return {"state": "bad", "at": i, "session": s, "snaps": snaps,
+					"down": first_down if first_down >= 0 else i, "event": ev}
+		if first_down < 0 and s.two != null and s.two.gone.has(true):
+			first_down = i
+	return {}
+
+
+func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
+	var step: int = int(cfg.get("step", 16))
+	var margin: int = int(cfg.get("margin", 150))
+	var cur: Array = seg
+	var base: Dictionary = play(Clone.copy(s), cur, 0, goal, step, -1)
+	var base0: Dictionary = base
+	var snaps: Dictionary = base.snaps
+	var hows: Array = []
+	var widths: Array = cfg.get("widths", [8, 16, 32, 64])
+	var max_evals: int = int(cfg.get("max_evals", 400))
+	var deadline: int = int(cfg.get("deadline_s", 1500)) * 1000
+	var tried := 0
+	var rounds := 0
+	while base.state != "exit":
+		rounds += 1
+		var fail_at: int = base.down if base.down >= 0 else base.at
+		print("  fails at %d (%s, down %d), health %s" % [base.at,
+				base.get("event", base.state), base.down, str(health(base.session))])
+		if rounds > int(cfg.get("rounds", 12)):
+			return fallback(s, seg, goal, base0, hows)
+		var found := false
+		var p: int = maxi(0, (mini(fail_at, cur.size()) - 4) / step * step)
+		while p >= 0 and not found:
+			# every edit at this moment; the one that leaves the most health wins
+			var best: Array = []
+			var best_score := -1
+			for w in widths:
+				for kind in ["wait", "hold", "back", "cut", "jump"]:
+					if tried >= max_evals or Time.get_ticks_msec() - t0 > deadline:
+						if best.is_empty():
+							return fallback(s, seg, goal, base0, hows)
+						continue
+					var mod: Array = edit(cur, p, w, kind)
+					if mod.is_empty() or not snaps.has(p):
+						continue
+					tried += 1
+					evals += 1
+					if tried % 50 == 0:
+						print("    %d tries, at %d, t=%ds" % [tried, p, (Time.get_ticks_msec() - t0) / 1000])
+					var shift: int = mod.size() - cur.size()
+					var r: Dictionary = play(Clone.copy(snaps[p]), mod, p, goal, 0,
+							fail_at + maxi(shift, 0) + margin)
+					if r.state == "exit" or r.state == "far":
+						var sc := 1000 if r.state == "exit" else 0
+						for h in health(r.session):
+							sc += int(h)
+						if sc > best_score:
+							best_score = sc
+							best = [mod, kind, w]
+						if not bool(cfg.get("best", true)):
+							break
+			if not best.is_empty():
+				var mod2: Array = best[0]
+				print("  round %d: %s %d at %d (score %d, %d tries, t=%ds)" % [rounds, best[1], best[2], p,
+						best_score, tried, (Time.get_ticks_msec() - t0) / 1000])
+				hows.append("%s %d at %d" % [best[1], best[2], p])
+				cur = mod2
+				var keep: Dictionary = {}
+				for q in snaps:
+					if q <= p:
+						keep[q] = snaps[q]
+				var again: Dictionary = play(Clone.copy(snaps[p]), cur, p, goal, step, -1)
+				for q in again.snaps:
+					keep[q] = again.snaps[q]
+				snaps = keep
+				base = again
+				found = true
+			p -= step
+		if not found:
+			return fallback(s, seg, goal, base0, hows)
+	return {"pads": cur.slice(0, base.at), "session": base.session,
+			"how": "same input" if hows.is_empty() else ", ".join(hows)}
+
+
+## The room lost: with a life left the pair begins it again whole, and the
+## room's own recorded input (made from a whole start) is played once more,
+## repaired the same way if it has to be.
+func fallback(s: Pb3Session, seg: Array, goal, base: Dictionary, hows: Array) -> Dictionary:
+	print("  no fix found (%s)" % ", ".join(hows))
+	if depth > 0 or not bool(cfg.get("respawn_ok", false)) or base.get("event", "") != "respawn":
+		return {}
+	var lost: Array = seg.slice(0, base.at)
+	depth += 1
+	print("  -> respawned (lives %d), room again" % base.session.lives)
+	var r: Dictionary = fix_room(base.session, seg, goal)
+	depth -= 1
+	if r.is_empty():
+		return {}
+	return {"pads": lost + r.pads, "session": r.session, "how": "respawn, " + r.how}
+
+
+func edit(seg: Array, p: int, w: int, kind: String) -> Array:
+	var n: Array = seg.slice(0, p)
+	var zero: Array = []
+	for _h in heroes:
+		zero.append(0)
+	match kind:
+		"wait":
+			for _i in range(w):
+				n.append(zero)
+			n.append_array(seg.slice(p))
+		"hold":
+			for _i in range(w):
+				n.append(seg[p])
+			n.append_array(seg.slice(p))
+		"cut":
+			if p + w >= seg.size():
+				return []
+			n.append_array(seg.slice(p + w))
+		"jump":
+			# the same buttons with A (jump) held for a moment
+			var o2: Array = []
+			for word in seg[p]:
+				o2.append(int(word) | 128)
+			for _i in range(w):
+				n.append(o2)
+			n.append_array(seg.slice(p + w) if p + w < seg.size() else [])
+		"back":
+			# step away from the way the hero is going for a moment
+			var o: Array = []
+			for word in seg[p]:
+				var v: int = int(word)
+				if v & 1:
+					v = (v & ~1) | 2
+				elif v & 2:
+					v = (v & ~2) | 1
+				else:
+					v = 0
+				o.append(v)
+			for _i in range(w):
+				n.append(o)
+			n.append_array(seg.slice(p))
+	return n

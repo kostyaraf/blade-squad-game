@@ -409,11 +409,11 @@
         "all_alive": true
       },
       {
-        "tick": 2079,
+        "tick": 2838,
         "all_alive": true
       },
       {
-        "tick": 3610,
+        "tick": 5243,
         "all_alive": true
       }
     ]
@@ -444,7 +444,7 @@
         "all_alive": true
       },
       {
-        "tick": 3829,
+        "tick": 5482,
         "all_alive": true
       }
     ]
@@ -642,11 +642,11 @@
     "file": "h2-sol/replay.json",
     "checkpoints": [
       {
-        "tick": 1042,
+        "tick": 1041,
         "all_alive": true
       },
       {
-        "tick": 3650,
+        "tick": 6133,
         "all_alive": true
       }
     ]
@@ -676,19 +676,19 @@
     "file": "h3-sol/replay.json",
     "checkpoints": [
       {
-        "tick": 848,
+        "tick": 847,
         "all_alive": true
       },
       {
-        "tick": 1917,
+        "tick": 1916,
         "all_alive": true
       },
       {
-        "tick": 6037,
+        "tick": 6036,
         "all_alive": true
       },
       {
-        "tick": 10515,
+        "tick": 13741,
         "all_alive": true
       }
     ]
