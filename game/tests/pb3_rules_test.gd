@@ -27,6 +27,7 @@ func session(kinds: Array, at: int = 0) -> Pb3Session:
 
 
 func run() -> void:
+	door_keeps_health()
 	own_bars()
 	slow_refill()
 	lift_slab()
@@ -35,6 +36,102 @@ func run() -> void:
 	print("%d of %d rule checks failed" % [failed, checks])
 	quit(1 if failed else 0)
 
+
+## RULES-1 (T-1) -- a door keeps health (each hero's own scale), the Solbrain
+## score and letters; a start from the list and a new try are full.
+func door_keeps_health() -> void:
+	# Power Blade door, Nova host + Solbrain guest.
+	var s: Pb3Session = session([0, 1], 0)
+	s.two.things[0].slots[0][Pb2Objects.F_LIFE] = 9
+	s.two.sol[1].suit = 5
+	s.two.refresh_mirror(1)
+	s.two.guest_pool[1].score = 77
+	s.two.guest_pool[1].letters = 0x04
+	s.two.host_pb2.area = 1
+	s.two.ended = Pb2Turn.NEXT_AREA
+	check(s.resolve() == "changed", "RULES-1 PB2 door taken")
+	check(s.two.things[0].slots[0][Pb2Objects.F_LIFE] == 9, "RULES-1 Nova health kept by PB2 door")
+	check(s.two.sol[1].suit == 5, "RULES-1 Solbrain health kept by PB2 door")
+	check(s.two.guest_row[1][Pb2Objects.F_LIFE] == s.two._health_pb2(1),
+			"RULES-1 guest mirror follows the kept health")
+	check(s.two.guest_pool[1].score == 77 and s.two.guest_pool[1].letters == 0x04,
+			"RULES-1 Solbrain score and letters kept by PB2 door")
+	s.advance(s.tick, [0, 0])
+	check(s.two.sol[1].suit == 5, "RULES-1 kept health is not read as a blow")
+	check(s.two.things[0].slots[0][Pb2Objects.F_LIFE] == 9, "RULES-1 Nova stays at kept health")
+	s.leave()
+	# Solbrain door, Solbrain host + Nova guest.
+	s = session([1, 0], 63)
+	s.two.sol[0].suit = 3
+	s.two.things[1].slots[0][Pb2Objects.F_LIFE] = 7
+	s.two.refresh_mirror(1)
+	s.two.host_sol.score = 40
+	s.two.host_sol.letters = 0x01
+	s.two.host_sol.stage = 1
+	s.two.host_script.p(0x02, SolFlow.DOOR)
+	check(s.resolve() == "changed" and s.two.stage == 1, "RULES-1 Solbrain door taken")
+	check(s.two.sol[0].suit == 3, "RULES-1 Solbrain health kept by Solbrain door")
+	check(s.two.things[1].slots[0][Pb2Objects.F_LIFE] == 7, "RULES-1 Nova health kept by Solbrain door")
+	check(s.two.guest_sol[1].suit == s.two._health_sol(1), "RULES-1 Nova carrier follows the kept health")
+	check(s.two.host_sol.score == 40 and s.two.host_sol.letters == 0x01,
+			"RULES-1 score and letters kept by Solbrain door")
+	s.advance(s.tick, [0, 0])
+	check(s.two.things[1].slots[0][Pb2Objects.F_LIFE] == 7, "RULES-1 Nova guest not read as a blow")
+	s.leave()
+	# A start from the list is a new game: full.
+	s.at = 63
+	check(s.enter(), "RULES-1 re-enter from list")
+	check(s.two.sol[0].suit == 8 and s.two.things[1].slots[0][Pb2Objects.F_LIFE] == 0x10,
+			"RULES-1 list start is full")
+	s.leave()
+	# A hero down before the door comes in for a life with half (GAP-110),
+	# the survivor keeps his own health.
+	s = session([0, 1], 0)
+	s.two.things[0].slots[0][Pb2Objects.F_LIFE] = 0
+	s.resolve()
+	s.two.sol[1].suit = 6
+	s.two.refresh_mirror(1)
+	s.two.host_pb2.area = 1
+	s.two.ended = Pb2Turn.NEXT_AREA
+	var lives: int = s.lives
+	check(s.resolve() == "changed", "RULES-1 door with one fallen")
+	check(s.two.things[0].slots[0][Pb2Objects.F_LIFE] == 8 and not s.two.gone[0]
+			and s.lives == lives - 1, "RULES-1 fallen hero comes in with half for a life")
+	check(s.two.sol[1].suit == 6, "RULES-1 survivor keeps health")
+	s.leave()
+	# Both down with a life left: the room again, everybody whole.
+	s = session([0, 1], 0)
+	s.two.things[0].slots[0][Pb2Objects.F_LIFE] = 0
+	s.two.sol[1].suit = 2
+	s.two.sol[1].state = 0x0E
+	check(s.resolve() == "respawn", "RULES-1 team down respawns")
+	check(s.two.things[0].slots[0][Pb2Objects.F_LIFE] == 0x10 and s.two.sol[1].suit == 8,
+			"RULES-1 a new try is whole")
+	s.leave()
+	# A hybrid level keeps health from one part to the next.
+	s = session([0, 1], 0)
+	var hyb: int = -1
+	for k in range(s.records().size()):
+		if int(s.records()[k][0]) == Pb3Pair.HYB:
+			hyb = k
+			break
+	s.leave()
+	if hyb < 0:
+		check(false, "RULES-1 no hybrid record")
+		return
+	s = session([0, 1], hyb)
+	s.two.things[0].slots[0][Pb2Objects.F_LIFE] = 11
+	s.two.sol[1].suit = 4
+	s.two.refresh_mirror(1)
+	var seg: int = s.two.hyb_seg
+	if s.two.game == Pb3Pair.PB2:
+		s.two.ended = Pb2Turn.NEXT_AREA
+	else:
+		s.two.host_script.p(0x02, SolFlow.DOOR)
+	check(s.resolve() == "changed" and s.two.hyb_seg == seg + 1, "RULES-1 hybrid part changed")
+	check(s.two.things[0].slots[0][Pb2Objects.F_LIFE] == 11 and s.two.sol[1].suit == 4,
+			"RULES-1 hybrid part keeps both healths")
+	s.leave()
 
 ## RULES-2 -- each player has his own energy bar and tanks.
 func own_bars() -> void:

@@ -339,9 +339,9 @@ func _respawn() -> String:
 	if two.game == Pb3Pair.PB2:
 		var world: Pb2Objects = two.host_pb2
 		var ev: String = _travel(Pb3Pair.PB2, two.stage, two.area,
-				world.phase, world.boss, true)
+				world.phase, world.boss, true, false)
 		return "respawn" if ev == "changed" else ev
-	var ev2: String = _travel(Pb3Pair.SOL, two.stage, 0)
+	var ev2: String = _travel(Pb3Pair.SOL, two.stage, 0, 0, 0, false, false)
 	return "respawn" if ev2 == "changed" else ev2
 
 
@@ -396,6 +396,7 @@ func _raise_segment(seg: int, event: String) -> String:
 	var level: int = two.hyb
 	var old_world: Pb2Objects = two.host_pb2
 	var purse: int = two.purse()
+	var kept: Dictionary = _keep() if event == "changed" else {}
 	two.release()
 	two = Pb3Pair.new(Pb3Pair.HYB, level, seg, kinds)
 	two.begin(entry_spots(), true)
@@ -407,6 +408,7 @@ func _raise_segment(seg: int, event: String) -> String:
 		two.host_status.restart_time(two.came, 0)
 	_wake_menu()
 	prepare()
+	_carry(kept)
 	return event
 
 
@@ -429,7 +431,7 @@ func _cleared() -> String:
 
 
 func _travel(game: int, stage: int, area: int, phase: int = 0,
-		boss: int = 0, restart_clock: bool = false) -> String:
+		boss: int = 0, restart_clock: bool = false, carry: bool = true) -> String:
 	var rec: Array = [game, stage, area]
 	var index: int = records().find(rec)
 	if index < 0:
@@ -444,6 +446,7 @@ func _travel(game: int, stage: int, area: int, phase: int = 0,
 	var old_world: Pb2Objects = two.host_pb2
 	# RULES-10 (GAP-80) -- the pair's purse goes through the door with them.
 	var purse: int = two.purse()
+	var kept: Dictionary = _keep() if carry else {}
 	two.release()
 	two = Pb3Pair.new(game, stage, area, kinds)
 	two.came = came if game == Pb3Pair.PB2 else stage
@@ -467,7 +470,57 @@ func _travel(game: int, stage: int, area: int, phase: int = 0,
 	at = index
 	came_from = index
 	prepare()
+	_carry(kept)
 	return "changed"
+
+
+## RULES-1 (T-1, GAP-13: принято по рекомендации 2026-12-25) -- a door is not
+## a new game.  Both cartridges keep the hero's health ($049A Power Blade,
+## $05C5 Solbrain suit), the Solbrain score $05FD and the letters $05C4 in RAM
+## across a door; the port raised a fresh pair for every room and so gave
+## everyone full health again.  Each hero keeps his own scale (sixteen /
+## eight).  Only a start from the list (`enter`) and a new try of the room
+## (`_respawn`, everybody whole) begin full.  Energy bars and tanks
+## (RULES-2/3/15) already live in `gear`, the purse in `purse()`: a door does
+## not rebuild either.  A hero who is down when the door opens is not carried
+## here: `_after_door` decides how he comes in (RULES-13, GAP-110).
+func _keep() -> Dictionary:
+	var life: Array = []
+	var pools: Array = []
+	for i in range(two.who.size()):
+		if two.gone[i]:
+			life.append(-1)
+		elif two.who[i] == Pb3Pair.PB2:
+			life.append(int(two.things[i].slots[0][Pb2Objects.F_LIFE]))
+		else:
+			life.append(int(two.sol[i].suit))
+		var pool: SolObjects = _sol_pool(i)
+		pools.append([pool.score, pool.letters] if pool != null else null)
+	return {"life": life, "pools": pools}
+
+
+func _carry(kept: Dictionary) -> void:
+	if kept.is_empty():
+		return
+	for i in range(two.who.size()):
+		var v: int = int(kept["life"][i])
+		if v >= 0 and not two.gone[i]:
+			two.set_health(i, v)
+		var was = kept["pools"][i]
+		var pool: SolObjects = _sol_pool(i)
+		if was != null and pool != null:
+			pool.score = int(was[0])
+			pool.letters = int(was[1])
+
+
+## The Solbrain objects that hold player `i`'s own score and letters: the
+## level's on a Solbrain level he hosts, his own pool as a guest.
+func _sol_pool(i: int) -> SolObjects:
+	if two.who[i] != Pb3Pair.SOL:
+		return null
+	if i == two.host:
+		return two.host_sol
+	return two.guest_pool[i] if i < two.guest_pool.size() else null
 
 
 func _sync_gear() -> void:
