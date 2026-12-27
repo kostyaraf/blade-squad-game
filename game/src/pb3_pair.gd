@@ -1042,12 +1042,18 @@ func _walk_them(take_pad: bool = false, shots: int = 0,
 			else:
 				var before := Vector2i(sol[i].x, sol[i].y)
 				var carried := Vector2i.ZERO
+				var was_crouched: bool = sol[i].state == SolPlayer.ST_CROUCH
 				if live_session and game == PB2:
 					carried = _sol_take_row(i)
 					_mud_floor(i)
 					_water_before(i, int(pads[i]))
+				if live_session and game == PB2:
+					_sol_tuck(sol[i], int(pads[i]))
+				else:
+					sol[i].bridge_low = false     # his own stage: the cartridge's probes
 				sol[i].step(int(pads[i]))
 				if live_session and game == PB2:
+					_sol_crawl(sol[i], was_crouched, int(pads[i]))
 					_water_after(i, before)
 					sol[i].x = (sol[i].x + carried.x) & 0xFFFF
 					sol[i].y = (sol[i].y + carried.y) & 0xFFFF
@@ -1131,9 +1137,10 @@ const SOL_CROUCHED_DY := [-4, 0, 8, 15]
 ## ends just beside him (p1.4, the walk-on block) he could not rise a single
 ## pixel where she rises out of the water.  On dry land the box stays whole --
 ## it is what keeps his chest out of thin ledges.
-func _sol_clear(h: SolPlayer, at: Vector2i, rising: bool = false) -> bool:
-	var body: Array = SOL_CROUCHED_DY if h.state == SolPlayer.ST_CROUCH \
-			else SOL_STANDING_DY
+func _sol_clear(h: SolPlayer, at: Vector2i, rising: bool = false,
+		standing: bool = false) -> bool:
+	var low: bool = not standing and (h.state == SolPlayer.ST_CROUCH or h.bridge_low)
+	var body: Array = SOL_CROUCHED_DY if low else SOL_STANDING_DY
 	for dx in ([0] if rising else [-5, 0, 5]):
 		for dy in body:
 			var p := at + Vector2i(dx, dy) * 16
@@ -1145,8 +1152,84 @@ func _sol_clear(h: SolPlayer, at: Vector2i, rising: bool = false) -> bool:
 	return true
 
 
+## GAP-121 / GAP-130 -- on a Power Blade area he crawls.  His own game keeps a
+## crouching hero where he is ($9C7D: $9B4C's table lets no direction through
+## in state three); a Power Blade area has gaps a crouching hero fits and a
+## standing one cannot be steered into, so here, and only here:
+##
+## * crouched where he cannot stand -- something solid over his middle lower
+##   than twenty four pixels above his feet, where he is or a step ahead --
+##   left or right moves him `SOL_CRAWL` sixteenths a picture: half his top
+##   speed ($9C69), no run-up, no slide; he turns that way.  The move is put
+##   to his crouching box by `_sweep_sol`, not to his two side probes: the
+##   upper one ($A411, 22 above his feet) is higher than he is when crouched.
+##   Wherever he can stand the crouch is the cartridge's -- he keeps his
+##   place -- so the accepted recordings that hold down with a direction under
+##   the ordinary 32-pixel ceilings stay as they were.  Nova does not crawl
+##   ($8FBA only turns her).
+## * there he stays crouched when down is let go, as Nova stands only where
+##   her head has room ($8FB0).  Twenty four and not his whole height: his
+##   standing box (31 high) already overlaps a ceiling by four or five pixels
+##   in places the recordings walk through (p1.5 at x 975-1147, p0.4 under
+##   the ledge over the lift), and that stays allowed.
+## * in a jump, with down held, he draws his head in: `_sweep_sol` puts the
+##   move to his crouching box, and where his upper wall point meets a wall
+##   a lower one is asked instead (`SolPlayer.bridge_low`), so he can be
+##   steered into a gap of his crouched height from the side, the way Nova
+##   jumps into it.  His own head point ($A26E) is left as it is.
+##
+## On his own stages none of this runs: `_walk_them` calls it only in PB2.
+const SOL_CRAWL := 0x0B
+## Over his middle, relative to $82:$83 (sixteen above his feet): solid here,
+## twenty four above his feet, and he cannot stand ($80DE: crouched he is
+## twenty tall).
+const SOL_HEAD_DY := [-8]
+
+func _sol_tuck(h: SolPlayer, pad: int) -> void:
+	h.bridge_low = (pad & Pad.DOWN) != 0 and h.state in [SolPlayer.ST_AIR,
+			SolPlayer.ST_LAND] and h.scripted == 0
+
+
+## Whether any of those points over his middle (and `ahead` across) is solid.
+func _sol_head_hits(h: SolPlayer, ahead: int, dys: Array) -> bool:
+	for dy in dys:
+		var p := Vector2i(h.x + ahead * 16, h.y + int(dy) * 16)
+		if solv.collision_at(p.x >> 4, p.y >> 4) >= Pb2AsSol.SOLID:
+			return true
+		for b in h.bridge_solids:
+			if p.x >= b[0] and p.x <= b[1] and p.y >= b[2] and p.y <= b[3]:
+				return true
+	return false
+
+
+func _sol_crawl(h: SolPlayer, was_crouched: bool, pad: int) -> void:
+	_sol_tuck(h, pad)
+	if was_crouched and h.state == SolPlayer.ST_GROUND and h.scripted == 0 \
+			and _sol_head_hits(h, 0, SOL_HEAD_DY):
+		h.state = SolPlayer.ST_CROUCH
+		h._pose(0x03)
+	if h.state != SolPlayer.ST_CROUCH or h.scripted != 0:
+		return
+	var dir: int = pad & (Pad.LEFT | Pad.RIGHT)
+	if dir == 0 or dir == (Pad.LEFT | Pad.RIGHT):
+		return
+	var left: bool = dir == Pad.LEFT
+	var step: int = -8 if left else 8
+	if not _sol_head_hits(h, 0, SOL_HEAD_DY) \
+			and not _sol_head_hits(h, step, SOL_HEAD_DY):
+		return
+	h.face_left = left
+	if left and h.x - 0x100 <= h.x_min:
+		return
+	if not left and h.x >= h.x_end - 0x100:
+		return
+	h.x = (h.x + (-SOL_CRAWL if left else SOL_CRAWL)) & 0xFFFF
+
+
 func _sweep_sol(h: SolPlayer, before: Vector2i, pad: int, wet_now: bool = false) -> void:
-	if not _sol_clear(h, before):
+	# GAP-130 -- a head drawn in changes the box he is swept with, not whether
+	# he is swept at all: that is still asked of his standing box.
+	if not _sol_clear(h, before, false, h.bridge_low):
 		return
 	var wanted := Vector2i(h.x, h.y)
 	var at := before
