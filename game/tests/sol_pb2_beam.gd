@@ -9,6 +9,7 @@ extends SceneTree
 ## track [[tick,x,y]..] + track_w: follow a timed path (e.g. an older recording's trace) -- penalty per pixel
 ## away from where that path was at the same session tick (linear between samples); for rooms whose view
 ## scrolls on by itself, where a waypoint reached too early is no use.
+## Macro GUN: START, B, START -- switches the Solbrain gun off or on through the menu.
 const Snap = preload("res://tests/sol_pb2_snap.gd")
 var cfg: Dictionary
 var macro_pads: Array = []
@@ -40,6 +41,9 @@ func _initialize() -> void:
 		"RRB": pulse(65, 1, 24), "LLB": pulse(66, 2, 24), "A20": rep(128, 20), "RA20": rep(129, 20), "LA20": rep(130, 20),
 		"RAt20": [129] + rep(1, 19), "LAt20": [130] + rep(2, 19), "UU": rep(8, 24), "DDR": rep(5, 24), "DDL": rep(6, 24),
 		"URA": rep(137, L), "ULA": rep(138, L),
+		# gun menu toggle (RULES-15): START, B, START -- two frames the level stands still, the closing
+		# START frame already plays; then idle to the end of the layer
+		"GUN": [16, 64, 16] + rep(0, maxi(L - 3, 0)),
 	}
 	var names: Array = cfg.get("macros", ["N", "R", "L", "RA", "LA", "A", "RAt", "LAt", "RB", "LB", "B", "RAB", "LAB", "D", "U", "UR", "UL"])
 	for n in names: macro_pads.append(defs[n])
