@@ -84,10 +84,16 @@ const WALL_HIGH_DY := -6 * 16
 ## ...and the right hand one's upper point is a sixteenth further up still,
 ## because $A430 subtracts with the borrow $C00F left behind.
 const WALL_HIGH_RIGHT_DY := -6 * 16 - 1
+## PB3 (GAP-130) -- the upper wall point while `bridge_low`: twelve above his
+## feet, inside his crouching box ($80DE: twenty tall).
+const BRIDGE_LOW_HIGH_DY := 4 * 16
 
 ## PB3 supplies world-space object rectangles; native stages leave these empty.
 var bridge_solids: Array = []
 var bridge_compact := false
+## PB3 (GAP-130): in a Power Blade area, a jump with down held puts the walls
+## to his crouching box (`_side` asks again lower).  Set by `Pb3Pair` only.
+var bridge_low := false
 ## PB3-only authored traversal frame; -1 retains the original cartridge art.
 var bridge_frame := -1
 var bridge_slide := false
@@ -1663,6 +1669,17 @@ func _side(dx: int) -> int:
 	var v := _probe_side(px, y + near)
 	if v < 0x80:
 		v = _probe_side(px + step, y + far)
+	if bridge_low and v >= 0x80:
+		# PB3 (GAP-130) -- head drawn in: where the cartridge's pair meets a
+		# wall, the pair is asked again with the upper point under the top of
+		# his crouching box (twelve above his feet, not twenty two).  Free
+		# there, it is free; anywhere else the answer is the cartridge's.
+		var hi: int = BRIDGE_LOW_HIGH_DY if dx < 0 else BRIDGE_LOW_HIGH_DY - 1
+		var w := _probe_side(px, y + (hi if dx < 0 else WALL_LOW_DY))
+		if w < 0x80:
+			w = _probe_side(px + step, y + (WALL_LOW_DY if dx < 0 else hi))
+		if w < 0x80:
+			v = w
 	if (v & 0xE0) != 0x60 and (v & 0x40) != 0:
 		_wound()
 	return v
