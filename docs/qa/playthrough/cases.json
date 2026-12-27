@@ -658,5 +658,22 @@
         "all_alive": true
       }
     ]
+  },
+  {
+    "file": "p0.0-p0.2-coop-platform/replay.json",
+    "checkpoints": [
+      {
+        "tick": 1139,
+        "all_alive": true
+      },
+      {
+        "tick": 3023,
+        "all_alive": true
+      },
+      {
+        "tick": 5861,
+        "all_alive": true
+      }
+    ]
   }
 ]

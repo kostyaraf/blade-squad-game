@@ -8,7 +8,8 @@ extends SceneTree
 ## checked by a full replay from the entry before it is written.
 ## Usage: godot --headless --path game -s res://tests/carry_fix.gd -- /abs/cfg.json
 ## cfg: replay (folder name under docs/qa/playthrough), out (abs path),
-##      step, widths, max_evals, slack, respawn_ok (bool), deadline_s.
+##      step, widths, max_evals, slack, respawn_ok (bool), deadline_s,
+##      fix_from (rooms before it are played as recorded).
 const Clone = preload("res://tests/qa_clone.gd")
 var cfg: Dictionary
 var rec: Dictionary
@@ -16,6 +17,7 @@ var heroes: Array = []
 var evals := 0
 var depth := 0
 var t0 := 0
+var room_k := 0
 
 
 func _initialize() -> void:
@@ -56,6 +58,7 @@ func _initialize() -> void:
 		if seg.is_empty() and goal == null:
 			continue # the chain ends on the last door
 		print("room %d: ticks %d..%d goal %s  t=%ds" % [k, a, b, str(goal), (Time.get_ticks_msec() - t0) / 1000])
+		room_k = k
 		var res: Dictionary = fix_room(s, seg, goal)
 		if res.is_empty():
 			print("RESULT FAIL room %d" % k)
@@ -67,28 +70,25 @@ func _initialize() -> void:
 		# and, if the room's exit comes a little late, the last buttons a
 		# little longer; if it comes early, the rest is dropped.
 		var pads_k: Array = res.pads
-		var used: Array = []
-		var j := 0
-		var done := false
-		var slack: int = int(cfg.get("slack", 240))
-		while j < pads_k.size() + slack and s.two != null:
-			var w: Array = pads_k[mini(j, pads_k.size() - 1)]
-			if j >= pads_k.size() and goal == null:
-				break
-			var ev := s.advance(s.tick, w)
-			used.append(w)
-			j += 1
-			if ev == "respawn" and not bool(cfg.get("respawn_ok", false)):
-				break
-			if reached(ev, s, goal):
-				done = true
-				break
-			if ev == "changed" and goal != null and s.at != int(goal.entry):
-				break
-			if ev == "list" and not reached(ev, s, goal):
-				break
-		if goal == null:
-			done = used.size() == pads_k.size()
+		var r_real: Array = play_real(s, pads_k, goal)
+		var done: bool = r_real[0]
+		var used: Array = r_real[1]
+		if not done:
+			# QA-CF-2 -- the game that sat through the search may have gone
+			# apart from the copies; a game played again from the entry with
+			# the rooms kept so far is tried before the room is given up.
+			print("  uncopied game missed the exit (%d of %d); fresh game from the entry" % [used.size(), pads_k.size()])
+			var fresh := Pb3Session.new(heroes)
+			fresh.at = int(rec.entry)
+			fresh.enter()
+			for w0 in out:
+				fresh.advance(fresh.tick, w0)
+			r_real = play_real(fresh, pads_k, goal)
+			done = r_real[0]
+			used = r_real[1]
+			print("  fresh game: %s (%d pictures)" % ["exit" if done else "missed", used.size()])
+			if done:
+				s = fresh
 		if not done:
 			print("RESULT FAIL room %d in the uncopied game (%d of %d pictures)" % [k, used.size(), pads_k.size()])
 			ok = false
@@ -143,6 +143,34 @@ func _initialize() -> void:
 	f.close()
 	print("RESULT OK %d ticks, %d evals, %ds" % [out.size(), evals, (Time.get_ticks_msec() - t0) / 1000])
 	quit(0)
+
+
+## Plays a room's found input on a game that is not a copy; the last
+## buttons are held up to `slack` pictures longer if the exit comes late.
+func play_real(s: Pb3Session, pads_k: Array, goal) -> Array:
+	var used: Array = []
+	var j := 0
+	var done := false
+	var slack: int = int(cfg.get("slack", 240))
+	while j < pads_k.size() + slack and s.two != null:
+		var w: Array = pads_k[mini(j, pads_k.size() - 1)]
+		if j >= pads_k.size() and goal == null:
+			break
+		var ev := s.advance(s.tick, w)
+		used.append(w)
+		j += 1
+		if ev == "respawn" and not bool(cfg.get("respawn_ok", false)):
+			break
+		if reached(ev, s, goal):
+			done = true
+			break
+		if ev == "changed" and goal != null and s.at != int(goal.entry):
+			break
+		if ev == "list" and not reached(ev, s, goal):
+			break
+	if goal == null:
+		done = used.size() == pads_k.size()
+	return [done, used]
 
 
 func health(s: Pb3Session) -> Array:
@@ -283,6 +311,11 @@ func avoid_hits(s: Pb3Session, seg: Array, goal) -> Array:
 func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 	var step: int = int(cfg.get("step", 16))
 	var orig_seg: Array = seg
+	if room_k < int(cfg.get("fix_from", 0)):
+		# cfg fix_from: rooms before it already work; their input is kept
+		var kept: Dictionary = play(Clone.copy(s), seg, 0, goal, 0, -1)
+		if kept.state == "exit":
+			return {"pads": seg.slice(0, kept.at), "session": kept.session, "how": "kept"}
 	if bool(cfg.get("avoid", false)):
 		seg = avoid_hits(s, seg, goal)
 	var margin: int = int(cfg.get("margin", 150))
@@ -310,7 +343,7 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 		print("  fails at %d (%s, down %d), health %s" % [base.at,
 				base.get("event", base.state), base.down, str(health(base.session))])
 		if rounds > int(cfg.get("rounds", 12)):
-			return fallback(s, orig_seg, goal, base0, hows)
+			return fallback(s, orig_seg, goal, base0, hows, seg)
 		var found := false
 		var p: int = maxi(0, (mini(fail_at, cur.size()) - 4) / step * step)
 		while p >= 0 and not found:
@@ -321,7 +354,7 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 				for kind in ["wait", "hold", "back", "cut", "jump"]:
 					if tried >= max_evals or Time.get_ticks_msec() - t0 > deadline:
 						if best.is_empty():
-							return fallback(s, orig_seg, goal, base0, hows)
+							return fallback(s, orig_seg, goal, base0, hows, seg)
 						continue
 					var mod: Array = edit(cur, p, w, kind)
 					if mod.is_empty() or not snaps.has(p):
@@ -360,7 +393,7 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 				found = true
 			p -= step
 		if not found:
-			return fallback(s, orig_seg, goal, base0, hows)
+			return fallback(s, orig_seg, goal, base0, hows, seg)
 	return {"pads": cur.slice(0, base.at), "session": base.session,
 			"how": "same input" if hows.is_empty() else ", ".join(hows)}
 
@@ -368,16 +401,21 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 ## The room lost: with a life left the pair begins it again whole, and the
 ## room's own recorded input (made from a whole start) is played once more,
 ## repaired the same way if it has to be.
-func fallback(s: Pb3Session, seg: Array, goal, base: Dictionary, hows: Array) -> Dictionary:
+func fallback(s: Pb3Session, seg: Array, goal, base: Dictionary, hows: Array, played: Array = []) -> Dictionary:
 	print("  no fix found (%s)" % ", ".join(hows))
+	# `base` was played with `played` (the room's input after the blows were
+	# taken out), so the picture up to the loss is that input, not `seg`.
+	if played.is_empty():
+		played = seg
 	if depth > 0 or not bool(cfg.get("respawn_ok", false)):
 		return {}
 	if base.get("event", "") != "respawn":
 		# the room's own recorded input, unchanged, to the blow that ends it
 		base = play(Clone.copy(s), seg, 0, goal, 0, -1)
+		played = seg
 		if base.get("event", "") != "respawn":
 			return {}
-	var lost: Array = seg.slice(0, base.at)
+	var lost: Array = played.slice(0, base.at)
 	depth += 1
 	print("  -> respawned (lives %d), room again" % base.session.lives)
 	var r: Dictionary = fix_room(base.session, seg, goal)
