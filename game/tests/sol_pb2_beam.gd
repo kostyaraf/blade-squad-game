@@ -5,7 +5,10 @@ extends SceneTree
 ## Usage: --script res://tests/sol_pb2_beam.gd -- /abs/config.json
 ## cfg: entry, gun, exact_scan, prefix [[n,pad]..], goals [[x,y,tol]..] (waypoints,
 ## the last one is the target; optional 4th/5th numbers = y/x weight of that waypoint), layer, beam, maxlayers, hp_w, yw, boss (bool),
-## boss_w, kill_types [PB2 type ids] + kill_w (penalty per remaining life), macros [names], out, log_every, hp_min.
+## boss_w, kill_types [PB2 type ids] + kill_w (penalty per remaining life), macros [names], out, log_every, hp_min,
+## track [[tick,x,y]..] + track_w: follow a timed path (e.g. an older recording's trace) -- penalty per pixel
+## away from where that path was at the same session tick (linear between samples); for rooms whose view
+## scrolls on by itself, where a waypoint reached too early is no use.
 const Snap = preload("res://tests/sol_pb2_snap.gd")
 var cfg: Dictionary
 var macro_pads: Array = []
@@ -98,16 +101,19 @@ func _initialize() -> void:
 					var ywg: float = float(g2[3]) if g2.size() > 3 else yw
 					var xwg: float = float(g2[4]) if g2.size() > 4 else 1.0
 					sc -= absf(w.x - float(g2[0])) * xwg + absf(w.y - float(g2[1])) * ywg
+				if cfg.has("track"):
+					var tp := _track_at(s.tick)
+					sc -= (absf(w.x - tp.x) + absf(w.y - tp.y)) * float(cfg.get("track_w", 20))
 				if boss:
 					var bl := 0
 					for n in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
 						var r: PackedByteArray = s.two.host_pb2.slots[n]
 						if r[0] >= 0x50 and r[0] < 0x60: bl = maxi(bl, r[Pb2Objects.F_LIFE])
 					sc -= bl * float(cfg.get("boss_w", 300))
-				if cfg.has("kill_types"):
+				if cfg.has("kill_types"):  # JSON numbers are floats, so the ids are matched as floats
 					for n in range(Pb2Objects.FIRST_LIVE, Pb2Objects.SLOTS):
 						var r2: PackedByteArray = s.two.host_pb2.slots[n]
-						if r2[0] != 0 and cfg.kill_types.has(int(r2[0])): sc -= r2[Pb2Objects.F_LIFE] * float(cfg.get("kill_w", 300))
+						if r2[0] != 0 and cfg.kill_types.has(float(r2[0])): sc -= r2[Pb2Objects.F_LIFE] * float(cfg.get("kill_w", 300))
 				var key := "%d,%d,%d,%d,%d" % [w.x >> 3, w.y >> 3, h.state, h.suit, wp]
 				if cfg.has("phase_key"):
 					# moving lava / rafts: the same spot at another phase is another state
@@ -144,6 +150,18 @@ func _initialize() -> void:
 	print("FAILED")
 	_save(layers, 0, -1, path, entry, false)
 	quit(1)
+
+func _track_at(t: int) -> Vector2:
+	var tr: Array = cfg.track
+	if t <= int(tr[0][0]): return Vector2(float(tr[0][1]), float(tr[0][2]))
+	for k in range(1, tr.size()):
+		if t <= int(tr[k][0]):
+			var a: Array = tr[k - 1]
+			var b: Array = tr[k]
+			var f := float(t - int(a[0])) / float(int(b[0]) - int(a[0]))
+			return Vector2(lerpf(float(a[1]), float(b[1]), f), lerpf(float(a[2]), float(b[2]), f))
+	var l: Array = tr[-1]
+	return Vector2(float(l[1]), float(l[2]))
 
 func _save(layers: Array, bi: int, last: int, path: Array, entry: int, done: bool) -> void:
 	var macs: Array = []
