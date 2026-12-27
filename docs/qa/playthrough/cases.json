@@ -538,19 +538,19 @@
     "file": "p1-nova-pb2b-energy/replay.json",
     "checkpoints": [
       {
-        "tick": 2127,
+        "tick": 2151,
         "all_alive": true
       },
       {
-        "tick": 4301,
+        "tick": 4341,
         "all_alive": true
       },
       {
-        "tick": 5810,
+        "tick": 5850,
         "all_alive": true
       },
       {
-        "tick": 6647,
+        "tick": 6687,
         "all_alive": true
       }
     ]
@@ -559,39 +559,39 @@
     "file": "p1-nova-pb2b-full/replay.json",
     "checkpoints": [
       {
-        "tick": 2127,
+        "tick": 2151,
         "all_alive": true
       },
       {
-        "tick": 4301,
+        "tick": 4341,
         "all_alive": true
       },
       {
-        "tick": 5810,
+        "tick": 5850,
         "all_alive": true
       },
       {
-        "tick": 6647,
+        "tick": 6687,
         "all_alive": true
       },
       {
-        "tick": 7430,
+        "tick": 7470,
         "all_alive": true
       },
       {
-        "tick": 8257,
+        "tick": 8297,
         "all_alive": true
       },
       {
-        "tick": 10558,
+        "tick": 10857,
         "all_alive": true
       },
       {
-        "tick": 11373,
+        "tick": 11672,
         "all_alive": true
       },
       {
-        "tick": 12108,
+        "tick": 12729,
         "all_alive": true
       }
     ]
@@ -730,11 +730,11 @@
     "file": "h2-coop/replay.json",
     "checkpoints": [
       {
-        "tick": 918,
+        "tick": 839,
         "all_alive": true
       },
       {
-        "tick": 3139,
+        "tick": 3283,
         "all_alive": true
       }
     ]
