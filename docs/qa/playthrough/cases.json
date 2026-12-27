@@ -44,11 +44,11 @@
     "file": "p0.0-p0.1-coop-platform/replay.json",
     "checkpoints": [
       {
-        "tick": 1083,
+        "tick": 1139,
         "all_alive": true
       },
       {
-        "tick": 2703,
+        "tick": 3023,
         "all_alive": true
       }
     ]

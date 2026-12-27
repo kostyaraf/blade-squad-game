@@ -288,6 +288,14 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 	var margin: int = int(cfg.get("margin", 150))
 	var cur: Array = seg
 	var base: Dictionary = play(Clone.copy(s), cur, 0, goal, step, -1)
+	if base.state != "exit" and orig_seg != seg:
+		# the blows taken out cost the way out: the room's own input may still do
+		var plain: Dictionary = play(Clone.copy(s), orig_seg, 0, goal, step, -1)
+		if plain.state == "exit":
+			print("  avoid lost the exit; the room's own input kept")
+			seg = orig_seg
+			cur = orig_seg
+			base = plain
 	var base0: Dictionary = base
 	var snaps: Dictionary = base.snaps
 	var hows: Array = []
