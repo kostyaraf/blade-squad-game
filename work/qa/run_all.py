@@ -60,7 +60,9 @@ NOT_CHECKS = {'pb3_visual_test'}
 WINDOWED = {'pb3_display_test', 'pb3_geometry_test'}
 # Generous per-check timeouts (seconds); default below.
 TIMEOUT = {'pb3_playthrough_test': 1200, 'pb3_traversal_test': 3600,
-           'pb3_display_test': 600, 'pb3_session_test': 600}
+           'pb3_display_test': 600, 'pb3_session_test': 600,
+           # Grow with every recorded case; ~430 s under a loaded laptop.
+           'pb3_clone_test': 1200, 'pb3_combat_test': 1200}
 DEFAULT_TIMEOUT = 420
 # Windowed checks on a Linux box without a display (WSL, unattended runs)
 # get a virtual framebuffer.
