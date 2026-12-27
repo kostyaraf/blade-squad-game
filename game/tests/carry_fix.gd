@@ -70,28 +70,25 @@ func _initialize() -> void:
 		# and, if the room's exit comes a little late, the last buttons a
 		# little longer; if it comes early, the rest is dropped.
 		var pads_k: Array = res.pads
-		var used: Array = []
-		var j := 0
-		var done := false
-		var slack: int = int(cfg.get("slack", 240))
-		while j < pads_k.size() + slack and s.two != null:
-			var w: Array = pads_k[mini(j, pads_k.size() - 1)]
-			if j >= pads_k.size() and goal == null:
-				break
-			var ev := s.advance(s.tick, w)
-			used.append(w)
-			j += 1
-			if ev == "respawn" and not bool(cfg.get("respawn_ok", false)):
-				break
-			if reached(ev, s, goal):
-				done = true
-				break
-			if ev == "changed" and goal != null and s.at != int(goal.entry):
-				break
-			if ev == "list" and not reached(ev, s, goal):
-				break
-		if goal == null:
-			done = used.size() == pads_k.size()
+		var r_real: Array = play_real(s, pads_k, goal)
+		var done: bool = r_real[0]
+		var used: Array = r_real[1]
+		if not done:
+			# QA-CF-2 -- the game that sat through the search may have gone
+			# apart from the copies; a game played again from the entry with
+			# the rooms kept so far is tried before the room is given up.
+			print("  uncopied game missed the exit (%d of %d); fresh game from the entry" % [used.size(), pads_k.size()])
+			var fresh := Pb3Session.new(heroes)
+			fresh.at = int(rec.entry)
+			fresh.enter()
+			for w0 in out:
+				fresh.advance(fresh.tick, w0)
+			r_real = play_real(fresh, pads_k, goal)
+			done = r_real[0]
+			used = r_real[1]
+			print("  fresh game: %s (%d pictures)" % ["exit" if done else "missed", used.size()])
+			if done:
+				s = fresh
 		if not done:
 			print("RESULT FAIL room %d in the uncopied game (%d of %d pictures)" % [k, used.size(), pads_k.size()])
 			ok = false
@@ -146,6 +143,34 @@ func _initialize() -> void:
 	f.close()
 	print("RESULT OK %d ticks, %d evals, %ds" % [out.size(), evals, (Time.get_ticks_msec() - t0) / 1000])
 	quit(0)
+
+
+## Plays a room's found input on a game that is not a copy; the last
+## buttons are held up to `slack` pictures longer if the exit comes late.
+func play_real(s: Pb3Session, pads_k: Array, goal) -> Array:
+	var used: Array = []
+	var j := 0
+	var done := false
+	var slack: int = int(cfg.get("slack", 240))
+	while j < pads_k.size() + slack and s.two != null:
+		var w: Array = pads_k[mini(j, pads_k.size() - 1)]
+		if j >= pads_k.size() and goal == null:
+			break
+		var ev := s.advance(s.tick, w)
+		used.append(w)
+		j += 1
+		if ev == "respawn" and not bool(cfg.get("respawn_ok", false)):
+			break
+		if reached(ev, s, goal):
+			done = true
+			break
+		if ev == "changed" and goal != null and s.at != int(goal.entry):
+			break
+		if ev == "list" and not reached(ev, s, goal):
+			break
+	if goal == null:
+		done = used.size() == pads_k.size()
+	return [done, used]
 
 
 func health(s: Pb3Session) -> Array:
