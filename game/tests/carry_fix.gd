@@ -8,7 +8,8 @@ extends SceneTree
 ## checked by a full replay from the entry before it is written.
 ## Usage: godot --headless --path game -s res://tests/carry_fix.gd -- /abs/cfg.json
 ## cfg: replay (folder name under docs/qa/playthrough), out (abs path),
-##      step, widths, max_evals, slack, respawn_ok (bool), deadline_s.
+##      step, widths, max_evals, slack, respawn_ok (bool), deadline_s,
+##      fix_from (rooms before it are played as recorded).
 const Clone = preload("res://tests/qa_clone.gd")
 var cfg: Dictionary
 var rec: Dictionary
@@ -16,6 +17,7 @@ var heroes: Array = []
 var evals := 0
 var depth := 0
 var t0 := 0
+var room_k := 0
 
 
 func _initialize() -> void:
@@ -56,6 +58,7 @@ func _initialize() -> void:
 		if seg.is_empty() and goal == null:
 			continue # the chain ends on the last door
 		print("room %d: ticks %d..%d goal %s  t=%ds" % [k, a, b, str(goal), (Time.get_ticks_msec() - t0) / 1000])
+		room_k = k
 		var res: Dictionary = fix_room(s, seg, goal)
 		if res.is_empty():
 			print("RESULT FAIL room %d" % k)
@@ -283,6 +286,11 @@ func avoid_hits(s: Pb3Session, seg: Array, goal) -> Array:
 func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 	var step: int = int(cfg.get("step", 16))
 	var orig_seg: Array = seg
+	if room_k < int(cfg.get("fix_from", 0)):
+		# cfg fix_from: rooms before it already work; their input is kept
+		var kept: Dictionary = play(Clone.copy(s), seg, 0, goal, 0, -1)
+		if kept.state == "exit":
+			return {"pads": seg.slice(0, kept.at), "session": kept.session, "how": "kept"}
 	if bool(cfg.get("avoid", false)):
 		seg = avoid_hits(s, seg, goal)
 	var margin: int = int(cfg.get("margin", 150))
@@ -310,7 +318,7 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 		print("  fails at %d (%s, down %d), health %s" % [base.at,
 				base.get("event", base.state), base.down, str(health(base.session))])
 		if rounds > int(cfg.get("rounds", 12)):
-			return fallback(s, orig_seg, goal, base0, hows)
+			return fallback(s, orig_seg, goal, base0, hows, seg)
 		var found := false
 		var p: int = maxi(0, (mini(fail_at, cur.size()) - 4) / step * step)
 		while p >= 0 and not found:
@@ -321,7 +329,7 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 				for kind in ["wait", "hold", "back", "cut", "jump"]:
 					if tried >= max_evals or Time.get_ticks_msec() - t0 > deadline:
 						if best.is_empty():
-							return fallback(s, orig_seg, goal, base0, hows)
+							return fallback(s, orig_seg, goal, base0, hows, seg)
 						continue
 					var mod: Array = edit(cur, p, w, kind)
 					if mod.is_empty() or not snaps.has(p):
@@ -360,7 +368,7 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 				found = true
 			p -= step
 		if not found:
-			return fallback(s, orig_seg, goal, base0, hows)
+			return fallback(s, orig_seg, goal, base0, hows, seg)
 	return {"pads": cur.slice(0, base.at), "session": base.session,
 			"how": "same input" if hows.is_empty() else ", ".join(hows)}
 
@@ -368,16 +376,21 @@ func fix_room(s: Pb3Session, seg: Array, goal) -> Dictionary:
 ## The room lost: with a life left the pair begins it again whole, and the
 ## room's own recorded input (made from a whole start) is played once more,
 ## repaired the same way if it has to be.
-func fallback(s: Pb3Session, seg: Array, goal, base: Dictionary, hows: Array) -> Dictionary:
+func fallback(s: Pb3Session, seg: Array, goal, base: Dictionary, hows: Array, played: Array = []) -> Dictionary:
 	print("  no fix found (%s)" % ", ".join(hows))
+	# `base` was played with `played` (the room's input after the blows were
+	# taken out), so the picture up to the loss is that input, not `seg`.
+	if played.is_empty():
+		played = seg
 	if depth > 0 or not bool(cfg.get("respawn_ok", false)):
 		return {}
 	if base.get("event", "") != "respawn":
 		# the room's own recorded input, unchanged, to the blow that ends it
 		base = play(Clone.copy(s), seg, 0, goal, 0, -1)
+		played = seg
 		if base.get("event", "") != "respawn":
 			return {}
-	var lost: Array = seg.slice(0, base.at)
+	var lost: Array = played.slice(0, base.at)
 	depth += 1
 	print("  -> respawned (lives %d), room again" % base.session.lives)
 	var r: Dictionary = fix_room(base.session, seg, goal)
